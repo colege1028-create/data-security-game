@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>B 題型試玩</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1d2433; --muted: #6b7385;
+    --main: #2563eb; --ok: #16a34a; --bad: #dc2626; --line: #e3e6ec;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; -webkit-tap-highlight-color: transparent; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--ink); color: #fff;
+    padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .e { font-size: 13px; text-align: center; } header .e b { display: block; font-size: 22px; }
+  main { max-width: 560px; margin: 0 auto; padding: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .chips button { flex: 0 0 auto; padding: 8px 12px; font-size: 14px; background: #eef0f4; color: var(--ink); border: 2px solid transparent; }
+  .chips button.on { border-color: var(--main); background: #eef2ff; color: var(--main); }
+  .chips button.solved { background: #dcfce7; color: var(--ok); }
+  .module { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .intro { font-size: 14px; margin: 4px 0 0; }
+  button { font-size: 16px; padding: 12px; border-radius: 10px; border: 0; cursor: pointer;
+    background: var(--main); color: #fff; font-family: inherit; font-weight: 600; }
+  button.ghost { background: #eef2ff; color: var(--main); }
+  button:disabled { background: #d5d9e0; color: #8a91a0; cursor: not-allowed; }
+  input[type=text] { width: 100%; font-size: 16px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 0; min-width: 30%; }
+  .msg { min-height: 20px; margin-top: 8px; font-size: 14px; }
+  .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
+  .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .display { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: clamp(18px, 6vw, 26px);
+    letter-spacing: 0.06em; line-height: 1.6; text-align: center; word-break: break-all;
+    padding: 14px 6px; background: #f1f4fb; border-radius: 10px; }
+  .display.solved { background: #dcfce7; color: var(--ok); }
+  .sp { color: #b6bdcc; }
+  .s0 { color: #2563eb; } .s1 { color: #ea580c; } .s2 { color: #9333ea; }
+  .words { font-size: 18px; line-height: 1.9; text-align: left; letter-spacing: 0; font-family: inherit; }
+  .words .w { color: #9aa1b0; margin-right: 6px; }
+  .words .w.sel { color: var(--ink); } .words .w.sel b { color: var(--bad); font-size: 1.15em; }
+  .extract { margin-top: 8px; font-size: 14px; color: var(--muted); text-align: center; }
+  .extract b { font-family: "SF Mono", Menlo, monospace; font-size: 20px; color: var(--ink); letter-spacing: 0.1em; }
+  .logs { font-size: 12px; text-align: left; letter-spacing: 0; line-height: 1.5; max-height: 300px; overflow-y: auto; }
+  .logs div { white-space: pre; } .logs .fail { color: var(--bad); }
+  .boxes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; letter-spacing: 0; }
+  .boxes span { display: block; padding: 4px 0; border-radius: 6px; background: #fff; font-size: 18px; line-height: 1.2; }
+  .boxes span small { display: block; font-size: 10px; color: var(--muted); }
+  .boxes span.dim { opacity: 0.25; } .boxes span.hit { background: #fee2e2; color: var(--bad); }
+  .hist { font-size: 13px; color: var(--muted); text-align: left; letter-spacing: 0; margin-top: 8px; line-height: 1.6; }
+  .pin { display: flex; justify-content: center; gap: 8px; }
+  .pin span { width: 42px; padding: 6px 0; border: 2px solid var(--line); border-radius: 8px; background: #fff; }
+  .pin span.cur { border-color: var(--main); }
+  .big { font-size: 28px; }
+  .scy { display: grid; gap: 3px; letter-spacing: 0; max-width: 420px; margin: 0 auto; }
+  .scy span { background: #fff; padding: 4px 0; border-radius: 4px; font-size: 20px; line-height: 1.3; }
+  .scy span.odd { background: #dbe4ff; }
+  .scy span.empty { background: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <h1>B 題型試玩</h1>
+  <div class="e"><b id="energy">0</b>互動次數</div>
+</header>
+<main>
+  <section class="card">
+    <div id="typeChips" class="chips"></div>
+    <div id="module" class="module"></div>
+    <p id="intro" class="intro"></p>
+  </section>
+
+  <section class="card">
+    <div id="puzzleChips" class="chips"></div>
+    <div id="display" class="display" style="margin-top:10px"></div>
+    <div id="knobs" class="row"></div>
+    <div id="answerArea">
+      <div class="row"><input id="answer" type="text" autocomplete="off" autocapitalize="off"></div>
+      <div class="row">
+        <button id="submitBtn">送出答案</button>
+        <button id="oneClickBtn" class="ghost">一鍵解決</button>
+      </div>
+    </div>
+    <div id="msg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <button id="addBtn" class="ghost">+50（模擬收分）</button>
+      <button id="resetBtn" class="ghost">全部重來</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// ===== 共用規則 =====
+const START_ENERGY = 300, COST_WRONG = 3, ONE_CLICK_MULT = 3;
+
+// ===== 工具 =====
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const norm = s => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+const dots = s => [...s].map(c => c === " " ? '<span class="sp">·</span>' : esc(c)).join("");
+const shiftChar = (c, k) => /[A-Z]/.test(c) ? String.fromCharCode(((c.charCodeAt(0) - 65 + k) % 26 + 26) % 26 + 65) : c;
+const caesar = (s, k) => [...s].map(c => shiftChar(c, k)).join("");
+const rotate = (s, r) => s.slice(r) + s.slice(0, r);
+const kdist = k => Math.min(k, 26 - k);
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// 玩具 hash（FNV-1a），只用來展示
+function toyHash(s, hexLen = 8) {
+  let h = 0x811c9dc5;
+  for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, "0").slice(0, hexLen);
+}
+
+// ===== 題型 =====
+// 每個題型：puzzles、init(p)、view(p, st)、knobs(p, st)、steps(p, st)、check(p, input)、answerOf(p)
+// 可選：auto(p, st) 回傳 true 時直接算破解（例如登入成功）。
+const TYPES = [];
+
+// 1. Caesar + rotation
+TYPES.push({
+  name: "Caesar＋rotation", module: "Basic cryptography",
+  intro: "調整 key 與 rotation，讓密文變回英文。",
+  placeholder: "輸入明文",
+  puzzles: [{ text: "KEEP IT SECRET", r: 4, k: 3 }, { text: "TRUST NO ONE", r: 6, k: 23 }, { text: "EVE IS LISTENING", r: 9, k: 11 }],
+  init: p => ({ r: p.r, k: p.k }),
+  view: (p, st) => dots(caesar(rotate(p.text, st.r), st.k)),
+  knobs: (p, st) => [
+    { label: "key −1", cost: 1, run: () => { st.k = (st.k + 25) % 26; } },
+    { label: "key +1", cost: 1, run: () => { st.k = (st.k + 1) % 26; } },
+    { label: "rotation −1", cost: 1, run: () => { st.r = (st.r - 1 + p.text.length) % p.text.length; } },
+  ],
+  steps: (p, st) => kdist(st.k) + st.r,
+  check: (p, a) => norm(a) === norm(p.text),
+  answerOf: p => p.text,
+});
+
+// 2. Vigenère
+TYPES.push({
+  name: "Vigenère", module: "Basic cryptography",
+  intro: "同顏色的字母共用同一個位移。分別調整每一格，讓整句變回英文。",
+  placeholder: "輸入明文",
+  puzzles: [
+    { text: "ATTACK AT DAWN", key: [3, 7] },
+    { text: "SEND MORE MONEY", key: [10, 4, 19] },
+    { text: "MEET ME AT THE LIBRARY", key: [5, 12, 2] },
+  ],
+  init: p => ({ o: p.key.slice() }),
+  view: (p, st) => {
+    let li = 0;
+    return [...p.text].map(c => {
+      if (c === " ") return '<span class="sp">·</span>';
+      const j = li++ % st.o.length;
+      return `<span class="s${j}">${shiftChar(c, st.o[j])}</span>`;
+    }).join("");
+  },
+  knobs: (p, st) => st.o.flatMap((_, j) => [
+    { label: `<span class="s${j}">■</span> 第 ${j + 1} 格 −1`, cost: 1, run: () => { st.o[j] = (st.o[j] + 25) % 26; } },
+    { label: `<span class="s${j}">■</span> 第 ${j + 1} 格 +1`, cost: 1, run: () => { st.o[j] = (st.o[j] + 1) % 26; } },
+  ]),
+  steps: (p, st) => st.o.reduce((a, k) => a + kdist(k), 0),
+  check: (p, a) => norm(a) === norm(p.text),
+  answerOf: p => p.text,
+});
+
+// 3. Scytale（換位）
+const scyEnc = (s, c) => { let o = ""; for (let col = 0; col < c; col++) for (let i = col; i < s.length; i += c) o += s[i]; return o; };
+const scyDec = (s, g) => { const r = []; let k = 0; for (let col = 0; col < g; col++) for (let i = col; i < s.length; i += g) r[i] = s[k++]; return r.join(""); };
+TYPES.push({
+  name: "Scytale", module: "Basic cryptography",
+  intro: "把紙條纏在棒子上寫字，拆下來字就亂了。密文沿著紙條往下排（同色是同一段紙條），調整「每圈字數」（棒子粗細），讓表格橫著讀變成英文。",
+  placeholder: "輸入明文",
+  puzzles: [
+    { text: "SEND MORE MONEY", c: 4, start: 2 },
+    { text: "THE SPY IS IN THE ROOM", c: 5, start: 8 },
+    { text: "FOLLOW THE WHITE RABBIT", c: 7, start: 3 },
+  ],
+  init: p => ({ g: p.start, cipher: scyEnc(p.text, p.c) }),
+  view: (p, st) => {
+    const s = st.cipher, g = st.g, n = s.length, rows = Math.ceil(n / g);
+    const grid = Array.from({ length: rows }, () => Array(g).fill(null));
+    let k = 0;
+    for (let col = 0; col < g; col++) for (let i = col; i < n; i += g) grid[Math.floor(i / g)][col] = s[k++];
+    const cells = grid.map(r => r.map((c, j) =>
+      c == null ? '<span class="empty"></span>' : `<span class="${j % 2 ? "odd" : ""}">${c === " " ? "·" : esc(c)}</span>`).join("")).join("");
+    return `<div class="scy" style="grid-template-columns:repeat(${g},1fr)">${cells}</div>
+      <div class="extract">橫著讀：<b>${dots(scyDec(s, g))}</b></div>`;
+  },
+  knobs: (p, st) => [
+    { label: "每圈字數 −1", cost: 1, disabled: st.g <= 2, run: () => { st.g--; } },
+    { label: "每圈字數 +1", cost: 1, disabled: st.g >= 10, run: () => { st.g++; } },
+  ],
+  steps: (p, st) => Math.abs(st.g - p.c),
+  check: (p, a) => norm(a) === norm(p.text),
+  answerOf: p => p.text,
+});
+
+// 4. Atbash + 反轉
+const atbash = s => [...s].map(c => /[A-Z]/.test(c) ? String.fromCharCode(155 - c.charCodeAt(0)) : c).join("");
+TYPES.push({
+  name: "Atbash＋反轉", module: "Basic cryptography",
+  intro: "兩個開關：字母表對調（A↔Z、B↔Y…）、整句反轉。暖身題。",
+  placeholder: "輸入明文",
+  puzzles: [
+    { text: "OPEN SESAME", a: true, rv: false },
+    { text: "ACCESS GRANTED", a: false, rv: true },
+    { text: "THE CAKE IS A LIE", a: true, rv: true },
+  ],
+  init: p => ({ a: p.a, rv: p.rv }),
+  view: (p, st) => {
+    let s = p.text;
+    if (st.a) s = atbash(s);
+    if (st.rv) s = [...s].reverse().join("");
+    return dots(s);
+  },
+  knobs: (p, st) => [
+    { label: "Atbash 切換", cost: 1, run: () => { st.a = !st.a; } },
+    { label: "反轉切換", cost: 1, run: () => { st.rv = !st.rv; } },
+  ],
+  steps: (p, st) => (st.a ? 1 : 0) + (st.rv ? 1 : 0),
+  check: (p, a) => norm(a) === norm(p.text),
+  answerOf: p => p.text,
+});
+
+// 5. 隱寫術（藏頭）
+TYPES.push({
+  name: "隱寫術", module: "Digital forensics",
+  intro: "句子看起來很普通，但某些單字的字首藏著訊息。調整「每隔幾個字」與「起點」。",
+  placeholder: "輸入藏起來的訊息",
+  puzzles: [
+    { cover: "Mary eats eggs today and then takes eight naps", msg: "MEET AT TEN", m: 1, o: 0, m0: 2, o0: 1 },
+    { cover: "Cats sometimes open doors during evenings even early", msg: "CODE", m: 2, o: 0, m0: 1, o0: 0 },
+    { cover: "We really like our usual nap but never sleep", msg: "RUN", m: 3, o: 1, m0: 1, o0: 0 },
+  ],
+  init: p => ({ m: p.m0, o: p.o0 }),
+  view: (p, st) => {
+    const words = p.cover.split(" ");
+    const sel = i => i % st.m === st.o;
+    const html = words.map((w, i) => sel(i)
+      ? `<span class="w sel"><b>${esc(w[0])}</b>${esc(w.slice(1))}</span>`
+      : `<span class="w">${esc(w)}</span>`).join(" ");
+    const ex = words.filter((_, i) => sel(i)).map(w => w[0].toUpperCase()).join("");
+    return `<div class="words">${html}</div><div class="extract">取出：<b>${esc(ex)}</b></div>`;
+  },
+  knobs: (p, st) => [
+    { label: "間隔 −1", cost: 1, disabled: st.m <= 1, run: () => { st.m--; st.o %= st.m; } },
+    { label: "間隔 +1", cost: 1, disabled: st.m >= 5, run: () => { st.m++; } },
+    { label: "起點 +1", cost: 1, disabled: st.m <= 1, run: () => { st.o = (st.o + 1) % st.m; } },
+  ],
+  steps: (p, st) => {
+    const om = st.m === p.m ? st.o : st.o % p.m;
+    return Math.abs(st.m - p.m) + (p.o - om + p.m) % p.m;
+  },
+  check: (p, a) => norm(a) === norm(p.msg),
+  answerOf: p => p.msg,
+});
+
+// 6. Log 追查
+function makeLogs(seed, ips) {
+  const R = seeded(seed), pick = a => a[Math.floor(R() * a.length)];
+  const t = (h0, h1) => (h0 + Math.floor(R() * (h1 - h0 + 1))) * 60 + Math.floor(R() * 60);
+  const L = [], add = (time, ip, user, res) => L.push({ time, ip, user, res });
+  for (let i = 0; i < 4; i++) add(t(1, 4), ips.atk, "admin", "FAIL");          // 攻擊者
+  for (let i = 0; i < 2; i++) add(t(0, 5), ips.b, "admin", "OK");              // 深夜正常值班
+  for (let i = 0; i < 2; i++) add(t(9, 18), ips.c, "admin", "FAIL");           // 白天打錯密碼
+  for (let i = 0; i < 2; i++) add(t(0, 5), ips.d, pick(["amy", "bob"]), "FAIL"); // 深夜一般使用者
+  for (let i = 0; i < 10; i++) add(t(8, 22), `10.0.${1 + Math.floor(R() * 9)}.${20 + Math.floor(R() * 200)}`, pick(["amy", "bob", "carol", "dave"]), "OK");
+  return L.sort((a, b) => a.time - b.time);
+}
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+TYPES.push({
+  name: "Log 追查", module: "Digital forensics",
+  intro: "伺服器被入侵了。用篩選縮小範圍，找出攻擊者的 IP。",
+  placeholder: "輸入攻擊者 IP",
+  puzzles: [
+    { seed: 11, ips: { atk: "203.0.113.45", b: "10.0.0.8", c: "10.0.3.77", d: "198.51.100.23" } },
+    { seed: 29, ips: { atk: "45.77.12.190", b: "10.0.0.5", c: "10.0.6.31", d: "45.77.12.19" } },
+  ],
+  init: p => ({ fail: false, admin: false, night: false, logs: makeLogs(p.seed, p.ips) }),
+  view: (p, st) => {
+    const rows = st.logs.filter(l => (!st.fail || l.res === "FAIL") && (!st.admin || l.user === "admin") && (!st.night || l.time < 360));
+    return `<div class="logs">${rows.map(l =>
+      `<div class="${l.res === "FAIL" ? "fail" : ""}">${hhmm(l.time)}  ${l.ip.padEnd(15)} ${l.user.padEnd(6)} ${l.res}</div>`).join("")}</div>
+      <div class="extract">${rows.length} 筆</div>`;
+  },
+  knobs: (p, st) => [
+    { label: (st.fail ? "✓ " : "") + "只看 FAIL", cost: 1, run: () => { st.fail = !st.fail; } },
+    { label: (st.admin ? "✓ " : "") + "只看 admin", cost: 1, run: () => { st.admin = !st.admin; } },
+    { label: (st.night ? "✓ " : "") + "只看 00–05 點", cost: 1, run: () => { st.night = !st.night; } },
+  ],
+  steps: (p, st) => [st.fail, st.admin, st.night].filter(x => !x).length,
+  check: (p, a) => a.trim() === p.ips.atk,
+  answerOf: p => p.ips.atk,
+});
+
+// 7. 找出被竄改的字（Merkle／二分比對）
+TYPES.push({
+  name: "竄改定位", module: "Data integrity",
+  intro: "訊息傳送途中有一個字被改了。每次比對左半段的 hash，縮小範圍，找出第幾個字被改。",
+  placeholder: "輸入被改的位置（數字）",
+  puzzles: [
+    { orig: "THEQUICKBROWNFOX", t: 11, to: "X" },
+    { orig: "PUBLICKEYPRIVATEKEYSIGNANDVERIFY", t: 21, to: "Q" },
+    { orig: "SECURITYISAPROCESSNOTAPRODUCT", t: 17, to: "A" },
+  ],
+  init: p => ({ lo: 0, hi: p.orig.length, hist: [], recv: p.orig.slice(0, p.t) + p.to + p.orig.slice(p.t + 1) }),
+  view: (p, st) => {
+    const boxes = [...st.recv].map((c, i) => {
+      const cls = i < st.lo || i >= st.hi ? "dim" : (st.hi - st.lo === 1 ? "hit" : "");
+      return `<span class="${cls}">${esc(c)}<small>${i + 1}</small></span>`;
+    }).join("");
+    return `<div class="boxes">${boxes}</div><div class="hist">${st.hist.join("<br>")}</div>`;
+  },
+  knobs: (p, st) => [{
+    label: "比對左半 hash", cost: 1, disabled: st.hi - st.lo <= 1, run: () => {
+      const mid = Math.floor((st.lo + st.hi) / 2);
+      const a = toyHash(p.orig.slice(st.lo, mid), 4), b = toyHash(st.recv.slice(st.lo, mid), 4);
+      st.hist.push(`第 ${st.lo + 1}–${mid} 字：原始 ${a}／收到 ${b} ${a === b ? "✓ 相同" : "✗ 不同"}`);
+      if (a === b) st.lo = mid; else st.hi = mid;
+    },
+  }],
+  steps: (p, st) => {
+    let lo = st.lo, hi = st.hi, n = 0;
+    while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (p.t < mid) hi = mid; else lo = mid; n++; }
+    return n;
+  },
+  check: (p, a) => parseInt(a, 10) === p.t + 1,
+  answerOf: p => `第 ${p.t + 1} 個字（原本是 ${p.orig[p.t]}）`,
+});
+
+// 8. Timing attack
+TYPES.push({
+  name: "Timing attack", module: "Authentication",
+  intro: "系統逐位比對 PIN，前面猜對越多位，回應就越慢。觀察回應時間，一位一位猜出 PIN。",
+  placeholder: "輸入 PIN",
+  puzzles: [{ pin: "4071" }, { pin: "9356" }, { pin: "20581" }],
+  init: p => ({ d: Array(p.pin.length).fill(0), pos: 0, last: null, hist: [] }),
+  view: (p, st) => {
+    const cells = st.d.map((x, i) => `<span class="${i === st.pos ? "cur" : ""}">${x}</span>`).join("");
+    const last = st.last == null ? "尚未嘗試" : `<span class="big">${st.last} ms</span>`;
+    return `<div class="pin">${cells}</div><div style="margin-top:8px">${last}</div><div class="hist">${st.hist.slice(-6).reverse().join("<br>")}</div>`;
+  },
+  knobs: (p, st) => [
+    { label: "← 上一位", cost: 0, disabled: st.pos <= 0, run: () => { st.pos--; } },
+    { label: "這一位 +1 並登入", cost: 1, run: () => {
+      st.d[st.pos] = (st.d[st.pos] + 1) % 10;
+      const guess = st.d.join("");
+      let k = 0; while (k < p.pin.length && guess[k] === p.pin[k]) k++;
+      st.last = 120 + 45 * k + Math.floor(Math.random() * 12);
+      st.hist.push(`${guess} → ${st.last} ms${k === p.pin.length ? "　登入成功" : ""}`);
+    } },
+    { label: "下一位 →", cost: 0, disabled: st.pos >= p.pin.length - 1, run: () => { st.pos++; } },
+  ],
+  steps: (p, st) => st.d.reduce((a, x, i) => a + (+p.pin[i] - x + 10) % 10, 0),
+  auto: (p, st) => st.d.join("") === p.pin && st.last != null,
+  check: (p, a) => a.trim() === p.pin,
+  answerOf: p => p.pin,
+});
+
+// 9. 字典攻擊／彩虹表／salt
+const DICT = ["123456", "password", "qwerty", "iloveyou", "admin", "letmein", "welcome", "monkey", "dragon", "football",
+  "sunshine", "princess", "master", "shadow", "superman", "baseball", "trustno1", "starwars", "hello123", "pokemon",
+  "pikachu", "taiwan", "ncku2026", "bubbletea", "summer", "computer", "whatever", "secret", "freedom", "iloveu"];
+TYPES.push({
+  name: "字典攻擊", module: "Storage security",
+  intro: "資料庫外洩了，只有密碼的 hash。彩虹表可以直接查，但遇到 salt 就沒用，只能逐一試字典。",
+  placeholder: "輸入密碼",
+  puzzles: [{ pw: "dragon", salt: "" }, { pw: "bubbletea", salt: "x9" }, { pw: "trustno1", salt: "k3" }],
+  init: p => ({ idx: -1, rainbowTried: false, note: "" }),
+  view: (p, st) => {
+    const target = toyHash(p.salt + p.pw);
+    const cand = st.idx >= 0 ? DICT[st.idx] : null;
+    const h = cand ? toyHash(p.salt + cand) : "—";
+    const ok = cand && h === target;
+    return `<div class="mono" style="font-size:16px;text-align:left;letter-spacing:0;line-height:1.8">
+      目標 hash：<b>${target}</b><br>salt：${p.salt ? `<b>${p.salt}</b>` : "（無）"}<br>
+      候選：${cand ? `<b>${esc(cand)}</b>（第 ${st.idx + 1}/${DICT.length} 個）` : "—"}<br>
+      候選 hash：<b>${h}</b> ${ok ? '<span style="color:var(--ok)">✓ 相符</span>' : ""}</div>
+      <div class="hist">${esc(st.note)}</div>`;
+  },
+  knobs: (p, st) => [
+    { label: "查彩虹表", cost: 1, disabled: st.rainbowTried, run: () => {
+      st.rainbowTried = true;
+      if (p.salt) st.note = "彩虹表查無結果：有 salt，預先算好的表對不上。";
+      else { st.idx = DICT.indexOf(p.pw); st.note = "彩虹表查到了！"; }
+    } },
+    { label: "試下一個", cost: 1, run: () => { st.idx = (st.idx + 1) % DICT.length; st.note = ""; } },
+  ],
+  steps: (p, st) => {
+    const target = DICT.indexOf(p.pw);
+    const dict = (target - st.idx + DICT.length) % DICT.length;
+    return !p.salt && !st.rainbowTried ? Math.min(1, dict) : dict;
+  },
+  check: (p, a) => a.trim() === p.pw,
+  answerOf: p => p.pw,
+});
+
+// ===== 狀態 =====
+let energy, cur, states;
+function resetAll() {
+  energy = START_ENERGY; cur = { t: 0, p: 0 };
+  states = TYPES.map(T => T.puzzles.map(p => ({ st: T.init(p), solved: false })));
+}
+resetAll();
+
+const T = () => TYPES[cur.t], P = () => T().puzzles[cur.p], S = () => states[cur.t][cur.p];
+const setMsg = (text, kind) => { $("msg").textContent = text; $("msg").className = "msg" + (kind ? " " + kind : ""); };
+
+function solve(how) { S().solved = true; setMsg(`破解！${how}　答案：${T().answerOf(P())}`, "ok"); }
+
+function press(k) {
+  if (k.disabled || S().solved) return;
+  if (energy < k.cost) return setMsg(`互動次數不足（需要 ${k.cost}）`, "bad");
+  energy -= k.cost; setMsg("");
+  k.run();
+  if (T().auto && T().auto(P(), S().st)) solve("登入成功");
+  render();
+}
+function submit() {
+  const a = $("answer").value;
+  if (S().solved || !a.trim()) return;
+  if (energy < COST_WRONG) return setMsg(`作答至少要有 ${COST_WRONG} 次互動`, "bad");
+  if (T().check(P(), a)) { solve("沒有扣次數。"); $("answer").value = ""; }
+  else { energy -= COST_WRONG; setMsg(`答錯，扣 ${COST_WRONG} 次。`, "bad"); }
+  render();
+}
+function oneClick() {
+  if (S().solved) return;
+  const cost = T().steps(P(), S().st) * ONE_CLICK_MULT;
+  if (energy < cost) return setMsg(`互動次數不足（需要 ${cost}）`, "bad");
+  energy -= cost; solve(`花了 ${cost} 次。`); render();
+}
+
+function render() {
+  $("energy").textContent = energy;
+  $("typeChips").innerHTML = TYPES.map((t, i) => {
+    const done = states[i].every(x => x.solved);
+    return `<button class="${i === cur.t ? "on" : ""} ${done ? "solved" : ""}" data-t="${i}">${t.name}</button>`;
+  }).join("");
+  $("module").textContent = T().module;
+  $("intro").textContent = T().intro;
+  $("puzzleChips").innerHTML = T().puzzles.map((_, i) =>
+    `<button class="${i === cur.p ? "on" : ""} ${states[cur.t][i].solved ? "solved" : ""}" data-p="${i}">第 ${i + 1} 題</button>`).join("");
+
+  const s = S();
+  $("display").innerHTML = T().view(P(), s.st);
+  $("display").classList.toggle("solved", s.solved);
+
+  const knobs = T().knobs(P(), s.st);
+  $("knobs").innerHTML = "";
+  if (!s.solved) knobs.forEach(k => {
+    const b = document.createElement("button");
+    b.className = "ghost"; b.innerHTML = k.label + (k.cost ? "" : "（免費）");
+    b.disabled = !!k.disabled || energy < k.cost;
+    b.onclick = () => press(k);
+    $("knobs").appendChild(b);
+  });
+
+  $("answerArea").style.display = s.solved ? "none" : "";
+  $("answer").placeholder = T().placeholder;
+  const cost = T().steps(P(), s.st) * ONE_CLICK_MULT;
+  $("oneClickBtn").textContent = `一鍵解決（花 ${cost} 次）`;
+  $("oneClickBtn").disabled = energy < cost;
+  $("submitBtn").disabled = energy < COST_WRONG;
+}
+
+$("typeChips").onclick = e => { const b = e.target.closest("button"); if (b) { cur = { t: +b.dataset.t, p: 0 }; setMsg(""); render(); } };
+$("puzzleChips").onclick = e => { const b = e.target.closest("button"); if (b) { cur.p = +b.dataset.p; setMsg(""); render(); } };
+$("submitBtn").onclick = submit;
+$("answer").onkeydown = e => { if (e.key === "Enter") submit(); };
+$("oneClickBtn").onclick = oneClick;
+$("addBtn").onclick = () => { energy += 50; render(); };
+$("resetBtn").onclick = () => { if (confirm("全部重來？")) { resetAll(); setMsg(""); render(); } };
+render();
+</script>
+</body>
+</html>
