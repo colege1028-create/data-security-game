@@ -37,7 +37,7 @@
 <script src="./questions.js"></script>
 <script src="./common.js"></script>
 <script>
-const STORE_KEY = "dsg-a-v1";
+const STORE_KEY = "dsg-a-v2";
 const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, n: 0 });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));

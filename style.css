@@ -27,6 +27,10 @@ button:disabled { background: #d5d9e0; color: #8a91a0; cursor: not-allowed; }
 .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
 .hint { font-size: 13px; color: var(--muted); }
 .module { font-size: 12px; color: var(--muted); }
+.level { display: inline-block; padding: 1px 6px; margin-right: 6px; border-radius: 6px; font-weight: 600; }
+.level.easy { background: #dcfce7; color: var(--ok); }
+.level.trivia { background: #fef3c7; color: var(--warn); }
+.level.pro { background: #e0e7ff; color: var(--main); }
 .q { font-size: 17px; line-height: 1.5; margin: 6px 0 10px; }
 .opts { display: grid; gap: 8px; }
 .opts button { text-align: left; font-weight: 500; }

@@ -2,7 +2,7 @@
 
 const GAME = {
   TEAM_COUNT: 9,
-  B_PER_CORRECT: 15,   // A 答對一題，B 得到的互動次數
+  B_PER_CORRECT: 20,   // A 答對一題，B 得到的互動次數
   C_PER_CORRECT: 1,    // C 答對一題得到的行動點
   COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 3, COST_UNDO: 3,
   RANSOM_SECONDS: 60, RANSOM_PAY: 15,
@@ -89,7 +89,24 @@ const Team = {
 // 答錯：暫停 WRONG_PAUSE 秒，錯的選項不能再選，不會跳下一題。
 // 題目出現 REVEAL_AFTER 秒後公開答案與理由，並照樣給分；答得快就能多答幾題。A、C 各自計時，不強制同步。
 const QUIZ_RULES = { WRONG_PAUSE: 5, REVEAL_AFTER: 30 };
-const quizOrder = () => QUESTIONS.map((_, i) => i);
+const QUIZ_LEVELS = { easy: "送分題", trivia: "冷知識", pro: "專業題" };
+const QUIZ_PATTERN = ["easy", "easy", "easy", "trivia", "pro"];  // 每 5 題的難度順序
+const QUIZ_ROUNDS = 3;  // 題庫答完就從頭再來，最多幾輪
+
+// 依 QUIZ_PATTERN 交錯排出一輪（各難度內用固定種子打亂，A、C 順序相同），再重複 QUIZ_ROUNDS 輪
+function quizOrder() {
+  const pools = {}, used = {};
+  Object.keys(QUIZ_LEVELS).forEach((d, k) => {
+    pools[d] = shuffleSeeded(QUESTIONS.map((_, i) => i).filter(i => QUESTIONS[i].d === d), 500 + k);
+    used[d] = 0;
+  });
+  const round = [];
+  for (let added = true; added;) {
+    added = false;
+    for (const d of QUIZ_PATTERN) if (used[d] < pools[d].length) { round.push(pools[d][used[d]++]); added = true; }
+  }
+  return Array.from({ length: QUIZ_ROUNDS }, () => round).flat();
+}
 
 // getState() 回傳含 { order, pos, cur } 的狀態物件；onCorrect() 加分；onChange() 存檔並更新頁面
 function mountQuiz(el, getState, { onCorrect, onChange }) {
@@ -105,7 +122,8 @@ function mountQuiz(el, getState, { onCorrect, onChange }) {
     if (ended()) { el.innerHTML = '<p class="hint">題目都答完了。</p>'; built = "end"; return; }
     const st = S(), qi = st.order[st.pos], q = QUESTIONS[qi];
     const opts = shuffleSeeded(q.o.map((t, i) => ({ t, i })), 1000 + qi);
-    el.innerHTML = `<div class="module">${esc(q.m)}　第 ${st.pos + 1}／${st.order.length} 題</div>
+    const round = Math.floor(st.pos / QUESTIONS.length) + 1;
+    el.innerHTML = `<div class="module"><span class="level ${q.d}">${QUIZ_LEVELS[q.d] || ""}</span>${esc(q.m)}　第 ${st.pos + 1} 題${round > 1 ? `（第 ${round} 輪）` : ""}</div>
       <p class="q">${esc(q.q)}</p>
       <div class="opts">${opts.map(o => `<button class="ghost opt" data-i="${o.i}">${esc(o.t)}</button>`).join("")}</div>
       <div class="msg"></div>
