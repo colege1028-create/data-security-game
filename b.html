@@ -150,6 +150,8 @@ const stepCost = () => GAME.COST_STEP * mult();
 const undoCost = () => GAME.COST_UNDO * mult();
 const wrongCost = () => GAME.COST_WRONG * mult();
 const oneClickCost = i => steps(i) * GAME.ONE_CLICK_MULT * mult();
+// 付費解除：DoS 作用中，解除其他陷阱也要乘上倍數；解除 DoS 本身不加倍
+const fixCost = type => GAME.TRAP_FIX_PAY * (type === 1 ? 1 : mult());
 const steps = i => { const p = state.puzzles[i]; return Math.min(p.k, 26 - p.k) + p.r; };
 const normalize = s => s.toUpperCase().replace(/[^A-Z]/g, "");
 const solvedCount = () => state.puzzles.filter(p => p.solved).length;
@@ -238,11 +240,14 @@ function checkTrap() {
     state.triggered.push(k);
     const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool];
     let text;
-    if (state.tools[tt.tool] > 0) {
+    if (activeTraps().includes(t.type)) {
+      // 同種陷阱不疊加，也不消耗備著的工具
+      text = `第 ${t.at} 題的陷阱「${tt.name}」已在作用中，效果不疊加`;
+    } else if (state.tools[tt.tool] > 0) {
       state.tools[tt.tool]--;
       text = `第 ${t.at} 題的陷阱「${tt.name}」被備著的${tool.name}擋下`;
     } else {
-      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請 C 買「${tool.name}」，或付 ${GAME.TRAP_FIX_PAY} 次解除`;
+      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請 C 買「${tool.name}」，或付次數解除`;
       if (t.type === 1) state.dos = true;
       if (t.type === 2) state.tamperOn = true;
       if (t.type === 3) state.ransom = true;
@@ -296,11 +301,12 @@ function resolveTrap(type) {
 // 付次數直接解除
 function payFix(type) {
   if (!activeTraps().includes(type)) return;
-  if (state.energy < GAME.TRAP_FIX_PAY) { alertText = `互動次數不足，解除要 ${GAME.TRAP_FIX_PAY} 次`; return render(); }
-  state.energy -= GAME.TRAP_FIX_PAY;
+  const cost = fixCost(type);
+  if (state.energy < cost) { alertText = `互動次數不足，解除要 ${cost} 次`; return render(); }
+  state.energy -= cost;
   resolveTrap(type);
   alertText = "";
-  addLog(`付 ${GAME.TRAP_FIX_PAY} 次解除「${GAME.TRAP_TYPES[type].name}」`);
+  addLog(`付 ${cost} 次解除「${GAME.TRAP_TYPES[type].name}」`);
   save(); render();
 }
 // 輸入工具：有對應的陷阱正在作用就解除，否則備著
@@ -357,7 +363,7 @@ function render() {
   activeTraps().forEach(type => {
     const t = GAME.TRAP_TYPES[type];
     rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}<br>需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請 C 購買）</span>
-      <button class="ghost" data-fix="${type}" ${state.energy < GAME.TRAP_FIX_PAY ? "disabled" : ""}>付 ${GAME.TRAP_FIX_PAY} 次解除</button></div>`);
+      <button class="ghost" data-fix="${type}" ${state.energy < fixCost(type) ? "disabled" : ""}>付 ${fixCost(type)} 次解除</button></div>`);
   });
   $("alert").style.display = rows.length ? "" : "none";
   $("alert").innerHTML = rows.join("");
@@ -382,7 +388,7 @@ function render() {
   $("lockArea").style.display = locked ? "" : "none";
   if (locked) {
     const sec = Math.ceil((state.lock.until - Date.now()) / 1000);
-    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒。解除前每一題都會先被鎖 ${GAME.RANSOM_SECONDS} 秒；請 C 買解密工具，或在上方付 ${GAME.TRAP_FIX_PAY} 次解除。`;
+    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒。解除前每一題都會先被鎖 ${GAME.RANSOM_SECONDS} 秒；請 C 買解密工具，或在上方付 ${fixCost(3)} 次解除。`;
   }
   $("opsArea").style.display = p.solved || locked ? "none" : "";
   $("nextBtn").style.display = p.solved && i < PUZZLES.length - 1 ? "" : "none";
