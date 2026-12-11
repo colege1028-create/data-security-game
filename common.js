@@ -14,7 +14,7 @@ const GAME = {
     1: { name: "DoS", desc: "所有操作的代價變三倍", tool: 1 },
     2: { name: "竄改", desc: "這題的 key、rotation 被打亂", tool: 2 },
     3: { name: "Ransomware", desc: "這題被鎖 60 秒", tool: 3 },
-    4: { name: "病毒", desc: "部分字母被遮住，一鍵解決的價格也看不到", tool: 4 },
+    4: { name: "病毒", desc: "一鍵解決的價格被遮住", tool: 4 },
   },
   // 解危工具：C 買，B 輸入。當下有對應陷阱就立刻解除，沒有就備著，遇到時自動擋下。B 也可以付 TRAP_FIX_PAY 次直接解除
   TOOLS: {

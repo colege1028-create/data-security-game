@@ -21,7 +21,7 @@
   .cipher.locked { background: #fee2e2; color: var(--bad); }
   .ops button { padding: 14px 0; font-size: 17px; }
   .inv { font-size: 13px; color: var(--muted); margin-top: 6px; }
-  .trap-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+  .trap-row { line-height: 1.5; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
   .trap-row button { flex: 0 0 auto; padding: 6px 10px; font-size: 13px; }
 </style>
 </head>
@@ -141,14 +141,8 @@ const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 // ===== 密碼運算 =====
 const rotate = (s, r) => s.slice(r) + s.slice(0, r);
 const caesar = (s, k) => s.replace(/[A-Z]/g, c => String.fromCharCode((c.charCodeAt(0) - 65 + k) % 26 + 65));
-const rawView = i => caesar(rotate(PUZZLES[i].text, state.puzzles[i].r), state.puzzles[i].k);
-// 病毒：每題固定約四成字母被遮住
-const view = i => {
-  const s = rawView(i);
-  if (!state.malware) return s;
-  const R = seeded(999 + i);
-  return [...s].map(c => c !== " " && R() < 0.4 ? "█" : c).join("");
-};
+// 病毒只遮住一鍵解決的價格，不影響密文顯示
+const view = i => caesar(rotate(PUZZLES[i].text, state.puzzles[i].r), state.puzzles[i].k);
 // DoS 作用中，所有操作的代價乘上 DOS_MULT
 const mult = () => (state.dos ? GAME.DOS_MULT : 1);
 const stepCost = () => GAME.COST_STEP * mult();
@@ -247,7 +241,7 @@ function checkTrap() {
       state.tools[tt.tool]--;
       text = `第 ${t.at} 題的陷阱「${tt.name}」被備著的${tool.name}擋下`;
     } else {
-      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。解危工具：${tool.name}`;
+      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請 C 買「${tool.name}」，或付 ${GAME.TRAP_FIX_PAY} 次解除`;
       if (t.type === 1) state.dos = true;
       if (t.type === 4) state.malware = true;
       if (t.type === 2) {
@@ -347,7 +341,7 @@ function render() {
   const rows = alerts.map(esc);
   activeTraps().forEach(type => {
     const t = GAME.TRAP_TYPES[type];
-    rows.push(`<div class="trap-row"><span>⚠ ${t.name}：${t.desc}（工具：${GAME.TOOLS[t.tool].name}）</span>
+    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}<br>需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請 C 購買）</span>
       <button class="ghost" data-fix="${type}" ${state.energy < GAME.TRAP_FIX_PAY ? "disabled" : ""}>付 ${GAME.TRAP_FIX_PAY} 次解除</button></div>`);
   });
   $("alert").style.display = rows.length ? "" : "none";
