@@ -16,7 +16,6 @@
   <section class="card">
     <h2>答題賺行動點（答對 +<span id="perCorrect"></span>）</h2>
     <div id="quiz"></div>
-    <div id="quizMsg" class="msg"></div>
   </section>
 
   <section class="card">
@@ -55,9 +54,9 @@
 <script src="./questions.js"></script>
 <script src="./common.js"></script>
 <script>
-const STORE_KEY = "dsg-c-v2";
-// C 和 A 用同一個題庫，但順序不同
-const fresh = () => ({ order: shuffleSeeded(QUESTIONS.map((_, i) => i), 77), pos: 0, correct: 0, bonus: 0, spent: 0,
+const STORE_KEY = "dsg-c-v3";
+// C 和 A 用同一套題目、同樣順序，方便討論
+const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, correct: 0, bonus: 0, spent: 0,
   intelPos: 0, intelType: [], log: [] });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
@@ -103,11 +102,6 @@ function buyTool(id) {
 function render() {
   $("ap").textContent = ap();
   $("perCorrect").textContent = GAME.C_PER_CORRECT;
-  renderQuiz($("quiz"), state, (ok, q) => {
-    if (ok) { state.correct++; setMsg($("quizMsg"), `答對！+${GAME.C_PER_CORRECT} 行動點。${q.e}`, "ok"); }
-    else setMsg($("quizMsg"), `答錯。正解：${q.o[0]}。${q.e}`, "bad");
-    save(); render();
-  });
 
   $("intelList").innerHTML = GAME.TRAPS.slice(0, state.intelPos).map((t, k) => {
     const known = state.intelType.includes(k), tt = GAME.TRAP_TYPES[t.type];
@@ -129,7 +123,8 @@ $("intelList").onclick = e => { const b = e.target.closest("button[data-k]"); if
 $("toolList").onclick = e => { const b = e.target.closest("button[data-id]"); if (b) buyTool(b.dataset.id); };
 $("posBtn").onclick = buyPos;
 $("addBtn").onclick = () => { state.bonus += 5; save(); render(); };
-$("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); setMsg($("quizMsg"), ""); render(); } };
+$("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
+const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); } });
 exposeTestHooks({ role: "C", outgoing: () => state.lastTool || null });
 Team.bind($("teamBtn"), render);
 </script>

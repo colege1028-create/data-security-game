@@ -30,6 +30,8 @@ button:disabled { background: #d5d9e0; color: #8a91a0; cursor: not-allowed; }
 .q { font-size: 17px; line-height: 1.5; margin: 6px 0 10px; }
 .opts { display: grid; gap: 8px; }
 .opts button { text-align: left; font-weight: 500; }
+.opts button.right, .opts button.right:disabled { background: #dcfce7; color: var(--ok); }
+.opts button.wrong, .opts button.wrong:disabled { background: #fee2e2; color: var(--bad); text-decoration: line-through; }
 .codebox { font-family: "SF Mono", Menlo, monospace; font-size: 15px; background: #f1f4fb; border-radius: 8px;
   padding: 10px; margin-top: 8px; word-break: break-all; user-select: all; }
 .alert { background: #fff7ed; border: 1px solid #fed7aa; color: var(--warn); border-radius: 10px; padding: 10px; font-size: 14px; margin-bottom: 12px; }

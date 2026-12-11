@@ -85,17 +85,67 @@ const Team = {
   },
 };
 
-// 答題元件：st = { order: [題目索引…], pos }；答完呼叫 onAnswer(答對與否, 題目)
-function renderQuiz(el, st, onAnswer) {
-  if (st.pos >= st.order.length) { el.innerHTML = '<p class="hint">題目都答完了。</p>'; return; }
-  const qi = st.order[st.pos], q = QUESTIONS[qi];
-  const opts = shuffleSeeded(q.o.map((t, i) => ({ t, i })), 1000 + qi);
-  el.innerHTML = `<div class="module">${esc(q.m)}　第 ${st.pos + 1}／${st.order.length} 題</div>
-    <p class="q">${esc(q.q)}</p>
-    <div class="opts">${opts.map(o => `<button class="ghost opt" data-i="${o.i}">${esc(o.t)}</button>`).join("")}</div>`;
-  el.querySelectorAll(".opt").forEach(b => {
-    b.onclick = () => { st.pos++; onAnswer(+b.dataset.i === 0, q); };
-  });
+// 答題元件：A、C 共用同一套題目與順序，方便兩人討論。
+// 答錯：暫停 WRONG_PAUSE 秒，錯的選項不能再選，不會跳下一題。
+// 題目出現 REVEAL_AFTER 秒後公開答案與理由，並照樣給分；答得快就能多答幾題。A、C 各自計時，不強制同步。
+const QUIZ_RULES = { WRONG_PAUSE: 5, REVEAL_AFTER: 30 };
+const quizOrder = () => QUESTIONS.map((_, i) => i);
+
+// getState() 回傳含 { order, pos, cur } 的狀態物件；onCorrect() 加分；onChange() 存檔並更新頁面
+function mountQuiz(el, getState, { onCorrect, onChange }) {
+  let built = null, statusEl = null, nextBtn = null;
+  const S = () => getState();
+  const ended = () => S().pos >= S().order.length;
+  function cur() {
+    const st = S();
+    if (!st.cur || st.cur.pos !== st.pos) st.cur = { pos: st.pos, start: Date.now(), wrong: [], lockUntil: 0, done: null };
+    return st.cur;
+  }
+  function build() {
+    if (ended()) { el.innerHTML = '<p class="hint">題目都答完了。</p>'; built = "end"; return; }
+    const st = S(), qi = st.order[st.pos], q = QUESTIONS[qi];
+    const opts = shuffleSeeded(q.o.map((t, i) => ({ t, i })), 1000 + qi);
+    el.innerHTML = `<div class="module">${esc(q.m)}　第 ${st.pos + 1}／${st.order.length} 題</div>
+      <p class="q">${esc(q.q)}</p>
+      <div class="opts">${opts.map(o => `<button class="ghost opt" data-i="${o.i}">${esc(o.t)}</button>`).join("")}</div>
+      <div class="msg"></div>
+      <div class="row"><button>下一題 →</button></div>`;
+    el.querySelectorAll(".opt").forEach(b => { b.onclick = () => choose(+b.dataset.i); });
+    statusEl = el.querySelector(".msg");
+    nextBtn = el.querySelector(".row button");
+    nextBtn.onclick = next;
+    built = st.pos;
+  }
+  function choose(i) {
+    const c = cur(), now = Date.now();
+    if (c.done || now < c.lockUntil || c.wrong.includes(i)) return;
+    if (i === 0) { c.done = "correct"; onCorrect(); }
+    else { c.wrong.push(i); c.lockUntil = now + QUIZ_RULES.WRONG_PAUSE * 1000; }
+    onChange(); tick();
+  }
+  function next() { S().pos++; S().cur = null; onChange(); tick(); }
+  function tick() {
+    if (built !== (ended() ? "end" : S().pos)) build();
+    if (ended()) return;
+    const c = cur(), now = Date.now(), q = QUESTIONS[S().order[S().pos]];
+    if (!c.done && now - c.start >= QUIZ_RULES.REVEAL_AFTER * 1000) { c.done = "revealed"; onCorrect(); onChange(); }
+    const lockLeft = Math.ceil((c.lockUntil - now) / 1000);
+    const revealLeft = Math.max(0, Math.ceil((c.start + QUIZ_RULES.REVEAL_AFTER * 1000 - now) / 1000));
+    el.querySelectorAll(".opt").forEach(b => {
+      const i = +b.dataset.i;
+      b.disabled = !!c.done || lockLeft > 0 || c.wrong.includes(i);
+      b.classList.toggle("right", !!c.done && i === 0);
+      b.classList.toggle("wrong", c.wrong.includes(i));
+    });
+    if (c.done === "correct") setMsg(statusEl, `答對！${q.e}`, "ok");
+    else if (c.done === "revealed") setMsg(statusEl, `時間到，公開答案：${q.o[0]}（照樣得分）。${q.e}`, "ok");
+    else if (lockLeft > 0) setMsg(statusEl, `答錯，暫停 ${lockLeft} 秒（${revealLeft} 秒後公開答案）`, "bad");
+    else setMsg(statusEl, `${revealLeft} 秒後公開答案`);
+    nextBtn.style.display = c.done ? "" : "none";
+  }
+  tick();
+  setInterval(tick, 250);
+  return { refresh() { built = null; tick(); } };
 }
 
 // 測試介面：電腦測試台（console.html）只透過 window.DSG 和各頁溝通，不碰頁面內部元素。

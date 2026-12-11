@@ -6,11 +6,13 @@
 <title>B 破解手</title>
 <link rel="stylesheet" href="./style.css">
 <style>
-  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 220px; overflow-y: auto; }
-  .grid button { padding: 8px 0; font-size: 15px; background: #eef0f4; color: var(--ink); border: 2px solid transparent; }
-  .grid button.solved { background: #dcfce7; color: var(--ok); }
-  .grid button.current { border-color: var(--main); }
-  .grid button:disabled { background: #f3f4f6; color: #b0b6c3; }
+  .progress { position: relative; height: 12px; background: #eef0f4; border-radius: 6px; margin: 10px 0 6px; }
+  .progress .fill { height: 100%; background: var(--ok); border-radius: 6px; }
+  .progress .mark { position: absolute; top: -4px; width: 3px; height: 20px; background: var(--bad); border-radius: 2px; transform: translateX(-50%); }
+  .progress .mark.past { opacity: 0.25; }
+  .progress .cur { position: absolute; top: -6px; width: 4px; height: 24px; background: var(--main); border-radius: 2px; transform: translateX(-50%); }
+  .cipher-wrap { position: relative; }
+  .corner { position: absolute; top: 6px; right: 6px; padding: 3px 8px; font-size: 12px; border-radius: 8px; }
   .cipher { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: clamp(18px, 6vw, 28px);
     letter-spacing: 0.08em; line-height: 1.6; text-align: center; word-break: break-all;
     padding: 14px 6px; background: #f1f4fb; border-radius: 10px; margin-bottom: 8px; }
@@ -43,13 +45,17 @@
   </section>
 
   <section class="card">
-    <h2>題目（破解完才能進下一題）</h2>
-    <div id="grid" class="grid"></div>
+    <h2 id="progressLabel">進度</h2>
+    <div class="progress"><div id="progressFill" class="fill"></div><div id="progressMarks"></div></div>
+    <p class="hint">紅色標記：那一題有陷阱</p>
   </section>
 
   <section class="card">
     <h2 id="puzzleTitle">第 1 題</h2>
-    <div id="cipher" class="cipher"></div>
+    <div class="cipher-wrap">
+      <div id="cipher" class="cipher"></div>
+      <button id="undoBtn" class="ghost corner" title="後悔：退回上一步">↶ 3</button>
+    </div>
 
     <div id="lockArea" style="display:none">
       <p id="lockText" class="hint"></p>
@@ -64,10 +70,7 @@
       </div>
       <div class="row"><input id="answerInput" type="text" placeholder="看出答案就直接輸入" autocapitalize="characters" autocomplete="off"></div>
       <div class="row"><button id="submitBtn">送出答案</button></div>
-      <div class="row">
-        <button id="undoBtn" class="ghost">↶ 後悔</button>
-        <button id="oneClickBtn" class="ghost">一鍵解決</button>
-      </div>
+      <div class="row"><button id="oneClickBtn" class="ghost">一鍵解決</button></div>
     </div>
     <div class="row"><button id="nextBtn">下一題 →</button></div>
     <div id="puzzleMsg" class="msg"></div>
@@ -323,16 +326,13 @@ function render() {
   const inv = Object.entries(state.tools).filter(([, n]) => n).map(([id, n]) => `${GAME.TOOLS[id].name} ×${n}`);
   $("inv").textContent = inv.length ? "備著的工具：" + inv.join("　") : "";
 
-  $("grid").innerHTML = "";
-  PUZZLES.forEach((_, j) => {
-    const b = document.createElement("button");
-    b.textContent = unlocked(j) ? j + 1 : "🔒";
-    b.disabled = !unlocked(j);
-    if (state.puzzles[j].solved) b.classList.add("solved");
-    if (j === i) b.classList.add("current");
-    b.onclick = () => select(j);
-    $("grid").appendChild(b);
-  });
+  // 進度條：綠色是已破解，藍線是目前這題，紅線是有陷阱的題目（不顯示種類）
+  const N = PUZZLES.length, pos = n => `${((n - 0.5) / N) * 100}%`, done = solvedCount();
+  $("progressLabel").textContent = `進度：第 ${i + 1} 題／共 ${N} 題（已破解 ${done}）`;
+  $("progressFill").style.width = `${(done / N) * 100}%`;
+  $("progressMarks").innerHTML = GAME.TRAPS.map(t =>
+    `<div class="mark ${t.at - 1 < frontier() ? "past" : ""}" style="left:${pos(t.at)}"></div>`).join("") +
+    `<div class="cur" style="left:${pos(i + 1)}"></div>`;
 
   $("puzzleTitle").textContent = `第 ${i + 1} 題` + (p.solved ? "（已破解）" : locked ? "（被勒索）" : "");
   const shown = p.solved ? PUZZLES[i].text : view(i);
@@ -356,7 +356,9 @@ function render() {
   ["keyMinus", "keyPlus", "rotMinus"].forEach(id => { $(id).disabled = state.energy < stepCost(); });
   $("submitBtn").disabled = state.energy < GAME.COST_WRONG;
   const undoCost = GAME.COST_UNDO + (state.dos ? 1 : 0);
-  $("undoBtn").textContent = `↶ 後悔（花 ${undoCost} 次）`;
+  $("undoBtn").textContent = `↶ ${undoCost}`;
+  $("undoBtn").title = `後悔：退回上一步（花 ${undoCost} 次）`;
+  $("undoBtn").style.display = p.solved || locked ? "none" : "";
   $("undoBtn").disabled = !p.u.length || state.energy < undoCost;
 
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
