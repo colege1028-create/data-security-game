@@ -21,6 +21,8 @@
   .cipher.locked { background: #fee2e2; color: var(--bad); }
   .ops button { padding: 14px 0; font-size: 17px; }
   .inv { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .trap-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
+  .trap-row button { flex: 0 0 auto; padding: 6px 10px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -61,7 +63,6 @@
 
     <div id="lockArea" style="display:none">
       <p id="lockText" class="hint"></p>
-      <div class="row"><button id="payBtn">付贖金解鎖</button></div>
     </div>
 
     <div id="opsArea">
@@ -148,7 +149,12 @@ const view = i => {
   const R = seeded(999 + i);
   return [...s].map(c => c !== " " && R() < 0.4 ? "█" : c).join("");
 };
-const stepCost = () => GAME.COST_STEP + (state.dos ? 1 : 0);
+// DoS 作用中，所有操作的代價乘上 DOS_MULT
+const mult = () => (state.dos ? GAME.DOS_MULT : 1);
+const stepCost = () => GAME.COST_STEP * mult();
+const undoCost = () => GAME.COST_UNDO * mult();
+const wrongCost = () => GAME.COST_WRONG * mult();
+const oneClickCost = i => steps(i) * GAME.ONE_CLICK_MULT * mult();
 const steps = i => { const p = state.puzzles[i]; return Math.min(p.k, 26 - p.k) + p.r; };
 const normalize = s => s.toUpperCase().replace(/[^A-Z]/g, "");
 const solvedCount = () => state.puzzles.filter(p => p.solved).length;
@@ -189,7 +195,7 @@ function knob(fn) {
 function undo() {
   const i = state.current, p = state.puzzles[i];
   if (!canAct(i) || !p.u.length) return;
-  const cost = GAME.COST_UNDO + (state.dos ? 1 : 0);
+  const cost = undoCost();
   if (!spend(cost)) return render();
   Object.assign(p, p.u.pop());
   setMsg($("puzzleMsg"), `退回上一步，扣 ${cost} 次。`);
@@ -198,22 +204,24 @@ function undo() {
 function submit() {
   const i = state.current, text = $("answerInput").value;
   if (!canAct(i) || !normalize(text)) return;
-  if (state.energy < GAME.COST_WRONG) return setMsg($("puzzleMsg"), `作答至少要有 ${GAME.COST_WRONG} 次互動（答錯會扣）`, "bad");
+  if (state.energy < wrongCost()) return setMsg($("puzzleMsg"), `作答至少要有 ${wrongCost()} 次互動（答錯會扣）`, "bad");
   if (normalize(text) === normalize(PUZZLES[i].text)) {
     markSolved(i, "作答");
     setMsg($("puzzleMsg"), "答對了！沒有扣次數。", "ok");
     $("answerInput").value = "";
   } else {
-    state.energy -= GAME.COST_WRONG;
-    addLog(`第 ${i + 1} 題答錯，扣 ${GAME.COST_WRONG} 次`);
-    setMsg($("puzzleMsg"), `答錯，扣 ${GAME.COST_WRONG} 次。`, "bad");
+    const cost = wrongCost();
+    state.energy -= cost;
+    addLog(`第 ${i + 1} 題答錯，扣 ${cost} 次`);
+    setMsg($("puzzleMsg"), `答錯，扣 ${cost} 次。`, "bad");
   }
   save(); render();
 }
 function oneClick() {
   const i = state.current;
   if (!canAct(i)) return;
-  const cost = steps(i) * GAME.ONE_CLICK_MULT;
+  const cost = oneClickCost(i);
+  if (state.malware && state.energy < cost) return setMsg($("puzzleMsg"), "互動次數不足（價格被病毒遮住）", "bad");
   if (!spend(cost)) return render();
   markSolved(i, `一鍵解決，花 ${cost} 次`);
   setMsg($("puzzleMsg"), `已破解，花了 ${cost} 次。`, "ok");
@@ -253,31 +261,47 @@ function checkTrap() {
     alertText = "💥 " + text;
   });
 }
+// 正在作用的陷阱（種類編號）
+const tamperedIdx = () => Object.keys(state.tampered).map(Number).find(i => !state.puzzles[i].solved);
+function activeTraps() {
+  const a = [];
+  if (state.dos) a.push(1);
+  if (tamperedIdx() !== undefined) a.push(2);
+  if (state.lock && Date.now() < state.lock.until) a.push(3);
+  if (state.malware) a.push(4);
+  return a;
+}
+// 解除某種正在作用的陷阱；沒有就回傳 false
+function resolveTrap(type) {
+  if (!activeTraps().includes(type)) return false;
+  if (type === 1) state.dos = false;
+  if (type === 3) state.lock = null;
+  if (type === 4) state.malware = false;
+  if (type === 2) {
+    const idx = tamperedIdx();
+    Object.assign(state.puzzles[idx], state.tampered[idx]); state.puzzles[idx].u = [];
+    delete state.tampered[idx];
+  }
+  return true;
+}
+// 付次數直接解除
+function payFix(type) {
+  if (!activeTraps().includes(type)) return;
+  if (state.energy < GAME.TRAP_FIX_PAY) { alertText = `互動次數不足，解除要 ${GAME.TRAP_FIX_PAY} 次`; return render(); }
+  state.energy -= GAME.TRAP_FIX_PAY;
+  resolveTrap(type);
+  alertText = "";
+  addLog(`付 ${GAME.TRAP_FIX_PAY} 次解除「${GAME.TRAP_TYPES[type].name}」`);
+  save(); render();
+}
 // 輸入工具：有對應的陷阱正在作用就解除，否則備著
 function useTool(id) {
   const tool = GAME.TOOLS[id];
-  let fixed = false;
-  if (id === 1 && state.dos) { state.dos = false; fixed = true; }
-  if (id === 4 && state.malware) { state.malware = false; fixed = true; }
-  if (id === 3 && state.lock && Date.now() < state.lock.until) { state.lock = null; fixed = true; }
-  if (id === 2) {
-    const idx = Object.keys(state.tampered).map(Number).find(i => !state.puzzles[i].solved);
-    if (idx !== undefined) {
-      Object.assign(state.puzzles[idx], state.tampered[idx]); state.puzzles[idx].u = [];
-      delete state.tampered[idx]; fixed = true;
-    }
-  }
+  const fixed = resolveTrap(+id);
   if (!fixed) state.tools[id]++;
   const text = fixed ? `${tool.name}：危機解除` : `${tool.name}已備著，遇到對應陷阱會自動擋下`;
   addLog(text);
   return text;
-}
-function payRansom() {
-  if (!state.lock) return;
-  if (!spend(GAME.RANSOM_PAY)) return render();
-  addLog(`付了 ${GAME.RANSOM_PAY} 次贖金，第 ${state.lock.idx + 1} 題解鎖`);
-  state.lock = null;
-  save(); render();
 }
 
 // ===== 收碼 =====
@@ -320,10 +344,14 @@ function render() {
 
   const alerts = [];
   if (alertText) alerts.push(alertText);
-  if (state.dos) alerts.push("⚠ DoS 作用中：旋鈕、後悔每次多花 1（需要防火牆）");
-  if (state.malware) alerts.push("⚠ 病毒作用中：部分字母被遮住（需要防毒軟體）");
-  $("alert").style.display = alerts.length ? "" : "none";
-  $("alert").innerHTML = alerts.map(esc).join("<br>");
+  const rows = alerts.map(esc);
+  activeTraps().forEach(type => {
+    const t = GAME.TRAP_TYPES[type];
+    rows.push(`<div class="trap-row"><span>⚠ ${t.name}：${t.desc}（工具：${GAME.TOOLS[t.tool].name}）</span>
+      <button class="ghost" data-fix="${type}" ${state.energy < GAME.TRAP_FIX_PAY ? "disabled" : ""}>付 ${GAME.TRAP_FIX_PAY} 次解除</button></div>`);
+  });
+  $("alert").style.display = rows.length ? "" : "none";
+  $("alert").innerHTML = rows.join("");
 
   const inv = Object.entries(state.tools).filter(([, n]) => n).map(([id, n]) => `${GAME.TOOLS[id].name} ×${n}`);
   $("inv").textContent = inv.length ? "備著的工具：" + inv.join("　") : "";
@@ -345,23 +373,24 @@ function render() {
   $("lockArea").style.display = locked ? "" : "none";
   if (locked) {
     const sec = Math.ceil((state.lock.until - Date.now()) / 1000);
-    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒、付 ${GAME.RANSOM_PAY} 次贖金，或請 C 買解密工具。`;
-    $("payBtn").textContent = `付 ${GAME.RANSOM_PAY} 次解鎖`;
-    $("payBtn").disabled = state.energy < GAME.RANSOM_PAY;
+    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒、在上方付 ${GAME.TRAP_FIX_PAY} 次解除，或請 C 買解密工具。`;
   }
   $("opsArea").style.display = p.solved || locked ? "none" : "";
   $("nextBtn").style.display = p.solved && i < PUZZLES.length - 1 ? "" : "none";
 
-  const cost = steps(i) * GAME.ONE_CLICK_MULT;
-  $("oneClickBtn").textContent = `一鍵解決（花 ${cost} 次）`;
-  $("oneClickBtn").disabled = state.energy < cost;
+  // 病毒會遮住一鍵解決的價格（按下去仍照實扣）
+  const cost = oneClickCost(i);
+  $("oneClickBtn").textContent = state.malware ? "一鍵解決（價格被病毒遮住）" : `一鍵解決（花 ${cost} 次）`;
+  $("oneClickBtn").disabled = !state.malware && state.energy < cost;
   ["keyMinus", "keyPlus", "rotMinus"].forEach(id => { $(id).disabled = state.energy < stepCost(); });
-  $("submitBtn").disabled = state.energy < GAME.COST_WRONG;
-  const undoCost = GAME.COST_UNDO + (state.dos ? 1 : 0);
-  $("undoBtn").textContent = `↶ ${undoCost}`;
-  $("undoBtn").title = `後悔：退回上一步（花 ${undoCost} 次）`;
+  $("keyMinus").textContent = `key −1${mult() > 1 ? `（${stepCost()}）` : ""}`;
+  $("keyPlus").textContent = `key +1${mult() > 1 ? `（${stepCost()}）` : ""}`;
+  $("rotMinus").textContent = `rotation −1${mult() > 1 ? `（${stepCost()}）` : ""}`;
+  $("submitBtn").disabled = state.energy < wrongCost();
+  $("undoBtn").textContent = `↶ ${undoCost()}`;
+  $("undoBtn").title = `後悔：退回上一步（花 ${undoCost()} 次）`;
   $("undoBtn").style.display = p.solved || locked || !p.u.length ? "none" : "";  // 沒有可後悔的步驟就隱藏
-  $("undoBtn").disabled = !p.u.length || state.energy < undoCost;
+  $("undoBtn").disabled = !p.u.length || state.energy < undoCost();
 
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
 }
@@ -374,7 +403,7 @@ $("submitBtn").onclick = submit;
 $("answerInput").onkeydown = e => { if (e.key === "Enter") submit(); };
 $("oneClickBtn").onclick = oneClick;
 $("undoBtn").onclick = undo;
-$("payBtn").onclick = payRansom;
+$("alert").onclick = e => { const b = e.target.closest("button[data-fix]"); if (b) payFix(+b.dataset.fix); };
 $("nextBtn").onclick = () => { alertText = ""; select(state.current + 1); };
 $("redeemBtn").onclick = () => { alertText = ""; redeem(); };
 $("addBtn").onclick = () => { state.energy += 50; save(); render(); };

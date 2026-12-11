@@ -4,17 +4,19 @@ const GAME = {
   TEAM_COUNT: 9,
   B_PER_CORRECT: 20,   // A 答對一題，B 得到的互動次數
   C_PER_CORRECT: 1,    // C 答對一題得到的行動點
-  COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 3, COST_UNDO: 3,
-  RANSOM_SECONDS: 60, RANSOM_PAY: 15,
+  COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 5, COST_UNDO: 3,
+  RANSOM_SECONDS: 60,
+  TRAP_FIX_PAY: 100,   // 每種陷阱都能付這麼多互動次數直接解除
+  DOS_MULT: 3,         // DoS 作用中，B 所有操作的代價倍數
   INTEL_COST: { pos: 1, type: 1 },   // C 查情報：下一個陷阱在第幾題、是什麼
   // 陷阱種類：B 進到陷阱題時觸發，各組相同
   TRAP_TYPES: {
-    1: { name: "DoS", desc: "之後每次旋鈕、後悔都多花 1 次", tool: 1 },
+    1: { name: "DoS", desc: "所有操作的代價變三倍", tool: 1 },
     2: { name: "竄改", desc: "這題的 key、rotation 被打亂", tool: 2 },
-    3: { name: "Ransomware", desc: "這題被鎖 60 秒，或付 15 次解鎖", tool: 3 },
-    4: { name: "病毒", desc: "之後題目有部分字母被遮住", tool: 4 },
+    3: { name: "Ransomware", desc: "這題被鎖 60 秒", tool: 3 },
+    4: { name: "病毒", desc: "部分字母被遮住，一鍵解決的價格也看不到", tool: 4 },
   },
-  // 解危工具：C 買，B 輸入。當下有對應陷阱就立刻解除，沒有就備著，遇到時自動擋下
+  // 解危工具：C 買，B 輸入。當下有對應陷阱就立刻解除，沒有就備著，遇到時自動擋下。B 也可以付 TRAP_FIX_PAY 次直接解除
   TOOLS: {
     1: { name: "防火牆", cost: 1, desc: "解除 DoS" },
     2: { name: "備份還原", cost: 2, desc: "把被竄改的題目還原" },
