@@ -125,7 +125,8 @@ const freshState = () => ({
   used: [],        // 輸入過的工具碼
   tools: { 1: 0, 2: 0, 3: 0, 4: 0 },   // 備著的解危工具
   triggered: [],   // 已觸發的陷阱（TRAPS 索引）
-  dos: false, malware: false,          // 持續中的陷阱
+  dos: false, malware: false,          // 持續中的陷阱（都持續到解除為止）
+  tamperOn: false, ransom: false,      // 竄改、勒索：解除前每進到新的一題都會發作
   tampered: {},    // 被竄改的題目：題目索引 → 原本的 r、k
   lock: null,      // 勒索：{ idx, until }
 });
@@ -243,25 +244,36 @@ function checkTrap() {
     } else {
       text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請 C 買「${tool.name}」，或付 ${GAME.TRAP_FIX_PAY} 次解除`;
       if (t.type === 1) state.dos = true;
+      if (t.type === 2) state.tamperOn = true;
+      if (t.type === 3) state.ransom = true;
       if (t.type === 4) state.malware = true;
-      if (t.type === 2) {
-        const p = state.puzzles[f], len = PUZZLES[f].text.length;
-        state.tampered[f] = { r: p.r, k: p.k };
-        p.r = 1 + Math.floor(Math.random() * (len - 1)); p.k = 1 + Math.floor(Math.random() * 25); p.u = [];
-      }
-      if (t.type === 3) state.lock = { idx: f, until: Date.now() + GAME.RANSOM_SECONDS * 1000 };
     }
     addLog(text);
     alertText = "💥 " + text;
   });
+  applyPersistent(f);
+}
+// 竄改、勒索作用中：對剛進到的這一題發作（每題只發作一次）
+function applyPersistent(f) {
+  if (f >= PUZZLES.length) return;
+  if (state.tamperOn && !state.tampered[f]) {
+    const p = state.puzzles[f], len = PUZZLES[f].text.length;
+    state.tampered[f] = { r: p.r, k: p.k };
+    p.r = 1 + Math.floor(Math.random() * (len - 1)); p.k = 1 + Math.floor(Math.random() * 25); p.u = [];
+    addLog(`竄改：第 ${f + 1} 題被打亂`);
+  }
+  if (state.ransom && !(state.lock && state.lock.idx === f)) {
+    state.lock = { idx: f, until: Date.now() + GAME.RANSOM_SECONDS * 1000 };
+    addLog(`Ransomware：第 ${f + 1} 題被鎖 ${GAME.RANSOM_SECONDS} 秒`);
+  }
 }
 // 正在作用的陷阱（種類編號）
 const tamperedIdx = () => Object.keys(state.tampered).map(Number).find(i => !state.puzzles[i].solved);
 function activeTraps() {
   const a = [];
   if (state.dos) a.push(1);
-  if (tamperedIdx() !== undefined) a.push(2);
-  if (state.lock && Date.now() < state.lock.until) a.push(3);
+  if (state.tamperOn) a.push(2);
+  if (state.ransom) a.push(3);
   if (state.malware) a.push(4);
   return a;
 }
@@ -269,12 +281,15 @@ function activeTraps() {
 function resolveTrap(type) {
   if (!activeTraps().includes(type)) return false;
   if (type === 1) state.dos = false;
-  if (type === 3) state.lock = null;
+  if (type === 3) { state.ransom = false; state.lock = null; }
   if (type === 4) state.malware = false;
   if (type === 2) {
-    const idx = tamperedIdx();
-    Object.assign(state.puzzles[idx], state.tampered[idx]); state.puzzles[idx].u = [];
-    delete state.tampered[idx];
+    state.tamperOn = false;
+    const idx = tamperedIdx();  // 還原目前這題
+    if (idx !== undefined) {
+      Object.assign(state.puzzles[idx], state.tampered[idx]); state.puzzles[idx].u = [];
+      delete state.tampered[idx];
+    }
   }
   return true;
 }
@@ -331,7 +346,7 @@ function select(i) {
 
 // ===== 畫面 =====
 function render() {
-  if (state.lock && Date.now() >= state.lock.until) { addLog(`第 ${state.lock.idx + 1} 題勒索時間到，自動解鎖`); state.lock = null; save(); }
+  if (state.lock && Date.now() >= state.lock.until) { addLog(`第 ${state.lock.idx + 1} 題鎖定時間到`); state.lock = null; save(); }
   const i = state.current, p = state.puzzles[i], locked = isLocked(i);
   $("energy").textContent = state.energy;
   $("solvedCount").textContent = `${solvedCount()}/${PUZZLES.length}`;
@@ -367,7 +382,7 @@ function render() {
   $("lockArea").style.display = locked ? "" : "none";
   if (locked) {
     const sec = Math.ceil((state.lock.until - Date.now()) / 1000);
-    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒、在上方付 ${GAME.TRAP_FIX_PAY} 次解除，或請 C 買解密工具。`;
+    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒。解除前每一題都會先被鎖 ${GAME.RANSOM_SECONDS} 秒；請 C 買解密工具，或在上方付 ${GAME.TRAP_FIX_PAY} 次解除。`;
   }
   $("opsArea").style.display = p.solved || locked ? "none" : "";
   $("nextBtn").style.display = p.solved && i < PUZZLES.length - 1 ? "" : "none";
