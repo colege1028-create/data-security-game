@@ -358,7 +358,7 @@ function render() {
   const undoCost = GAME.COST_UNDO + (state.dos ? 1 : 0);
   $("undoBtn").textContent = `↶ ${undoCost}`;
   $("undoBtn").title = `後悔：退回上一步（花 ${undoCost} 次）`;
-  $("undoBtn").style.display = p.solved || locked ? "none" : "";
+  $("undoBtn").style.display = p.solved || locked || !p.u.length ? "none" : "";  // 沒有可後悔的步驟就隱藏
   $("undoBtn").disabled = !p.u.length || state.energy < undoCost;
 
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");

@@ -130,7 +130,6 @@ function mountQuiz(el, getState, { onCorrect, onChange }) {
     const c = cur(), now = Date.now(), q = QUESTIONS[S().order[S().pos]];
     if (!c.done && now - c.start >= QUIZ_RULES.REVEAL_AFTER * 1000) { c.done = "revealed"; onCorrect(); onChange(); }
     const lockLeft = Math.ceil((c.lockUntil - now) / 1000);
-    const revealLeft = Math.max(0, Math.ceil((c.start + QUIZ_RULES.REVEAL_AFTER * 1000 - now) / 1000));
     el.querySelectorAll(".opt").forEach(b => {
       const i = +b.dataset.i;
       b.disabled = !!c.done || lockLeft > 0 || c.wrong.includes(i);
@@ -139,8 +138,8 @@ function mountQuiz(el, getState, { onCorrect, onChange }) {
     });
     if (c.done === "correct") setMsg(statusEl, `答對！${q.e}`, "ok");
     else if (c.done === "revealed") setMsg(statusEl, `時間到，公開答案：${q.o[0]}（照樣得分）。${q.e}`, "ok");
-    else if (lockLeft > 0) setMsg(statusEl, `答錯，暫停 ${lockLeft} 秒（${revealLeft} 秒後公開答案）`, "bad");
-    else setMsg(statusEl, `${revealLeft} 秒後公開答案`);
+    else if (lockLeft > 0) setMsg(statusEl, `答錯，暫停 ${lockLeft} 秒`, "bad");
+    else setMsg(statusEl, "");  // 不顯示公開答案的倒數，避免分心
     nextBtn.style.display = c.done ? "" : "none";
   }
   tick();
