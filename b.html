@@ -4,62 +4,27 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>B 破解手</title>
+<link rel="stylesheet" href="./style.css">
 <style>
-  :root {
-    --bg: #f6f7f9; --card: #fff; --ink: #1d2433; --muted: #6b7385;
-    --main: #2563eb; --ok: #16a34a; --bad: #dc2626; --line: #e3e6ec;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
-    -webkit-tap-highlight-color: transparent;
-  }
-  header {
-    position: sticky; top: 0; z-index: 5; background: var(--ink); color: #fff;
-    padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
-  }
-  header h1 { font-size: 17px; margin: 0; }
-  .stats { display: flex; gap: 14px; font-size: 13px; text-align: center; }
-  .stats b { display: block; font-size: 22px; line-height: 1.1; }
-  main { max-width: 560px; margin: 0 auto; padding: 12px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
-  textarea, input[type=text], input[type=number] {
-    width: 100%; font-size: 16px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font-family: inherit;
-  }
-  textarea { height: 64px; resize: none; }
-  button {
-    font-size: 16px; padding: 12px; border-radius: 10px; border: 0; cursor: pointer;
-    background: var(--main); color: #fff; font-family: inherit; font-weight: 600;
-  }
-  button.ghost { background: #eef2ff; color: var(--main); }
-  button:disabled { background: #d5d9e0; color: #8a91a0; cursor: not-allowed; }
-  .row { display: flex; gap: 8px; margin-top: 8px; }
-  .row > * { flex: 1; }
-  .msg { min-height: 20px; margin-top: 8px; font-size: 14px; }
-  .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
-  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 260px; overflow-y: auto; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 220px; overflow-y: auto; }
   .grid button { padding: 8px 0; font-size: 15px; background: #eef0f4; color: var(--ink); border: 2px solid transparent; }
   .grid button.solved { background: #dcfce7; color: var(--ok); }
   .grid button.current { border-color: var(--main); }
-  .cipher {
-    font-family: "SF Mono", Menlo, Consolas, monospace; font-size: clamp(18px, 6vw, 28px);
+  .grid button:disabled { background: #f3f4f6; color: #b0b6c3; }
+  .cipher { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: clamp(18px, 6vw, 28px);
     letter-spacing: 0.08em; line-height: 1.6; text-align: center; word-break: break-all;
-    padding: 14px 6px; background: #f1f4fb; border-radius: 10px; margin-bottom: 8px;
-  }
+    padding: 14px 6px; background: #f1f4fb; border-radius: 10px; margin-bottom: 8px; }
   .cipher .sp { color: #b6bdcc; }
   .cipher.solved { background: #dcfce7; color: var(--ok); }
-  .hint { font-size: 13px; color: var(--muted); text-align: center; }
+  .cipher.locked { background: #fee2e2; color: var(--bad); }
   .ops button { padding: 14px 0; font-size: 17px; }
-  .log { font-size: 13px; color: var(--muted); padding-left: 18px; margin: 0; }
-  details summary { font-size: 13px; color: var(--muted); cursor: pointer; }
-  code.big { font-size: 22px; display: block; text-align: center; margin: 8px 0; user-select: all; }
+  .inv { font-size: 13px; color: var(--muted); margin-top: 6px; }
 </style>
 </head>
 <body>
 <header>
   <h1>B 破解手</h1>
+  <button id="teamBtn" class="team">選組</button>
   <div class="stats">
     <div><b id="energy">0</b>互動次數</div>
     <div><b id="solvedCount">0</b>已破解</div>
@@ -67,15 +32,18 @@
 </header>
 
 <main>
+  <div id="alert" class="alert" style="display:none"></div>
+
   <section class="card">
-    <h2>收分：貼上 A 傳來的訊息</h2>
+    <h2>收碼：貼上 A 的送分或 C 的解危工具</h2>
     <textarea id="redeemInput" placeholder="整段訊息貼上即可"></textarea>
-    <div class="row"><button id="redeemBtn">兌換</button></div>
+    <div class="row"><button id="redeemBtn">輸入</button></div>
     <div id="redeemMsg" class="msg"></div>
+    <div id="inv" class="inv"></div>
   </section>
 
   <section class="card">
-    <h2>題目</h2>
+    <h2>題目（破解完才能進下一題）</h2>
     <div id="grid" class="grid"></div>
   </section>
 
@@ -83,19 +51,25 @@
     <h2 id="puzzleTitle">第 1 題</h2>
     <div id="cipher" class="cipher"></div>
 
+    <div id="lockArea" style="display:none">
+      <p id="lockText" class="hint"></p>
+      <div class="row"><button id="payBtn">付贖金解鎖</button></div>
+    </div>
+
     <div id="opsArea">
       <div class="row ops">
         <button id="keyMinus" class="ghost">key −1</button>
         <button id="keyPlus" class="ghost">key +1</button>
         <button id="rotMinus" class="ghost">rotation −1</button>
       </div>
-      <div class="row"><input id="answerInput" type="text" placeholder="輸入明文答案" autocapitalize="characters" autocomplete="off"></div>
+      <div class="row"><input id="answerInput" type="text" placeholder="看出答案就直接輸入" autocapitalize="characters" autocomplete="off"></div>
+      <div class="row"><button id="submitBtn">送出答案</button></div>
       <div class="row">
-        <button id="submitBtn">送出答案</button>
-        <button id="submitViewBtn" class="ghost">以目前畫面作答</button>
+        <button id="undoBtn" class="ghost">↶ 後悔</button>
+        <button id="oneClickBtn" class="ghost">一鍵解決</button>
       </div>
-      <div class="row"><button id="oneClickBtn" class="ghost">一鍵解決</button></div>
     </div>
+    <div class="row"><button id="nextBtn">下一題 →</button></div>
     <div id="puzzleMsg" class="msg"></div>
   </section>
 
@@ -107,28 +81,17 @@
   <section class="card">
     <details>
       <summary>開發測試</summary>
-      <p class="hint">模擬 A 產生送分代碼（累計答對題數）。</p>
-      <div class="row">
-        <input id="testN" type="number" min="0" value="1">
-        <button id="testGen" class="ghost">產生</button>
-      </div>
-      <code id="testCode" class="big"></code>
-      <div class="row"><button id="testCopy" class="ghost">複製訊息</button></div>
+      <div class="row"><button id="addBtn" class="ghost">+50 互動次數</button></div>
       <div class="row"><button id="resetBtn" class="ghost">清除 B 的所有資料</button></div>
     </details>
   </section>
 </main>
 
 <script src="./codec.js"></script>
+<script src="./common.js"></script>
 <script>
-// ===== 規則參數 =====
-const POINTS_PER_CORRECT = 50;  // A 每答對一題，B 得到的互動次數
-const COST_STEP = 1;            // key ±1、rotation −1
-const COST_WRONG = 3;           // 答錯扣除
-const ONE_CLICK_MULT = 3;       // 一鍵解決 = 剩餘最短步數 × 3
-
-// 題目：顯示 = Caesar(Rotate(明文, r), k)。各組相同。
-// r、k 由固定種子產生，每支手機算出來都一樣；要改題目只需增刪 TEXTS。
+// ===== 題目 =====
+// 顯示 = Caesar(Rotate(明文, r), k)。各組相同；依長度排序，越後面越長、越難。
 const TEXTS = [
   "KEEP IT SECRET", "TRUST NO ONE", "CHANGE YOUR PASSWORD", "LOCK YOUR SCREEN", "DO NOT CLICK THE LINK",
   "BACKUP YOUR DATA", "HASH BEFORE YOU STORE", "ALICE SENDS BOB A KEY", "CHECK THE SIGNATURE", "ENCRYPT EVERYTHING",
@@ -142,192 +105,281 @@ const TEXTS = [
   "KNOCK KNOCK WHO IS THERE", "HELLO FROM THE OTHER SIDE", "FOLLOW THE WHITE RABBIT", "THE CAKE IS A LIE", "WINTER IS COMING",
   "MAY THE FORCE BE WITH YOU", "I AM YOUR FATHER", "GAME OVER", "TRY AGAIN LATER", "ACCESS DENIED",
   "ACCESS GRANTED", "SYSTEM HACKED", "FIREWALL IS UP", "BACKDOOR FOUND", "YOU CRACKED IT",
-];
-function seeded(seed) {  // mulberry32
-  return () => {
-    seed = (seed + 0x6D2B79F5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+].map((t, i) => ({ t, i })).sort((a, b) => a.t.length - b.t.length || a.i - b.i).map(x => x.t);
 const PUZZLES = TEXTS.map((text, i) => {
   const R = seeded(20261210 + i);
   return { text, r: 1 + Math.floor(R() * (text.length - 1)), k: 1 + Math.floor(R() * 25) };
 });
 
 // ===== 狀態 =====
-const STORE_KEY = "dsgame-b-v1";
+const STORE_KEY = "dsg-b-v3";
 const freshState = () => ({
   energy: 0, maxN: 0, current: 0, log: [],
-  puzzles: PUZZLES.map(p => ({ r: p.r, k: p.k, solved: false })),
+  puzzles: PUZZLES.map(p => ({ r: p.r, k: p.k, solved: false, u: [] })),
+  used: [],        // 輸入過的工具碼
+  tools: { 1: 0, 2: 0, 3: 0, 4: 0 },   // 備著的解危工具
+  triggered: [],   // 已觸發的陷阱（TRAPS 索引）
+  dos: false, malware: false,          // 持續中的陷阱
+  tampered: {},    // 被竄改的題目：題目索引 → 原本的 r、k
+  lock: null,      // 勒索：{ idx, until }
 });
-let state = load();
-
-function load() {
+let state = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (s && Array.isArray(s.puzzles)) {
-      // 題數變動時保留舊進度，補上新題目
-      s.puzzles = PUZZLES.map((p, i) => s.puzzles[i] || { r: p.r, k: p.k, solved: false });
-      s.current = Math.min(s.current || 0, PUZZLES.length - 1);
-      return s;
-    }
+    if (s && Array.isArray(s.puzzles) && s.puzzles.length === PUZZLES.length) return s;
   } catch (e) {}
   return freshState();
-}
+})();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
 // ===== 密碼運算 =====
 const rotate = (s, r) => s.slice(r) + s.slice(0, r);
 const caesar = (s, k) => s.replace(/[A-Z]/g, c => String.fromCharCode((c.charCodeAt(0) - 65 + k) % 26 + 65));
-const view = i => caesar(rotate(PUZZLES[i].text, state.puzzles[i].r), state.puzzles[i].k);
+const rawView = i => caesar(rotate(PUZZLES[i].text, state.puzzles[i].r), state.puzzles[i].k);
+// 病毒：每題固定約四成字母被遮住
+const view = i => {
+  const s = rawView(i);
+  if (!state.malware) return s;
+  const R = seeded(999 + i);
+  return [...s].map(c => c !== " " && R() < 0.4 ? "█" : c).join("");
+};
+const stepCost = () => GAME.COST_STEP + (state.dos ? 1 : 0);
 const steps = i => { const p = state.puzzles[i]; return Math.min(p.k, 26 - p.k) + p.r; };
 const normalize = s => s.toUpperCase().replace(/[^A-Z]/g, "");
+const solvedCount = () => state.puzzles.filter(p => p.solved).length;
+const frontier = () => { const i = state.puzzles.findIndex(p => !p.solved); return i < 0 ? PUZZLES.length : i; };
+const unlocked = j => j === 0 || state.puzzles[j - 1].solved;
+const isLocked = i => !!(state.lock && state.lock.idx === i && Date.now() < state.lock.until);
 
 // ===== 工具 =====
-const $ = id => document.getElementById(id);
+let alertText = "";
 function addLog(text) {
   const t = new Date().toLocaleTimeString("zh-TW", { hour12: false });
   state.log.unshift(`${t} ${text}`);
-  state.log = state.log.slice(0, 30);
+  state.log = state.log.slice(0, 40);
 }
-function setMsg(el, text, kind) { el.textContent = text; el.className = "msg" + (kind ? " " + kind : ""); }
 function spend(cost) {
   if (state.energy < cost) { setMsg($("puzzleMsg"), `互動次數不足（需要 ${cost} 次）`, "bad"); return false; }
   state.energy -= cost;
   return true;
 }
+const canAct = i => !state.puzzles[i].solved && !isLocked(i);
 
-// ===== 動作 =====
-function shiftKey(d) {
-  const i = state.current;
-  if (state.puzzles[i].solved || !spend(COST_STEP)) return render();
-  state.puzzles[i].k = (state.puzzles[i].k + d + 26) % 26;
-  setMsg($("puzzleMsg"), "");
-  save(); render();
-}
-function rotMinus() {
-  const i = state.current, len = PUZZLES[i].text.length;
-  if (state.puzzles[i].solved || !spend(COST_STEP)) return render();
-  state.puzzles[i].r = (state.puzzles[i].r - 1 + len) % len;
-  setMsg($("puzzleMsg"), "");
-  save(); render();
-}
-function markSolved(i, how) {
+// ===== 旋鈕與作答 =====
+function pushUndo(i) {
   const p = state.puzzles[i];
-  p.solved = true; p.r = 0; p.k = 0;
-  addLog(`第 ${i + 1} 題破解（${how}）`);
+  p.u.push({ r: p.r, k: p.k });
+  if (p.u.length > 50) p.u.shift();
 }
-function submit(text) {
+function knob(fn) {
   const i = state.current;
-  if (state.puzzles[i].solved) return;
-  if (!normalize(text)) return setMsg($("puzzleMsg"), "請先輸入答案", "bad");
-  if (state.energy < COST_WRONG) return setMsg($("puzzleMsg"), `作答至少要有 ${COST_WRONG} 次互動（答錯會扣）`, "bad");
+  if (!canAct(i) || !spend(stepCost())) return render();
+  pushUndo(i);
+  fn(state.puzzles[i], PUZZLES[i].text.length);
+  setMsg($("puzzleMsg"), "");
+  const p = state.puzzles[i];
+  if (p.r === 0 && p.k === 0) { markSolved(i, "試出解答"); setMsg($("puzzleMsg"), "試出解答了！", "ok"); }
+  save(); render();
+}
+function undo() {
+  const i = state.current, p = state.puzzles[i];
+  if (!canAct(i) || !p.u.length) return;
+  const cost = GAME.COST_UNDO + (state.dos ? 1 : 0);
+  if (!spend(cost)) return render();
+  Object.assign(p, p.u.pop());
+  setMsg($("puzzleMsg"), `退回上一步，扣 ${cost} 次。`);
+  save(); render();
+}
+function submit() {
+  const i = state.current, text = $("answerInput").value;
+  if (!canAct(i) || !normalize(text)) return;
+  if (state.energy < GAME.COST_WRONG) return setMsg($("puzzleMsg"), `作答至少要有 ${GAME.COST_WRONG} 次互動（答錯會扣）`, "bad");
   if (normalize(text) === normalize(PUZZLES[i].text)) {
     markSolved(i, "作答");
     setMsg($("puzzleMsg"), "答對了！沒有扣次數。", "ok");
     $("answerInput").value = "";
   } else {
-    state.energy -= COST_WRONG;
-    addLog(`第 ${i + 1} 題答錯，扣 ${COST_WRONG} 次`);
-    setMsg($("puzzleMsg"), `答錯，扣 ${COST_WRONG} 次。`, "bad");
+    state.energy -= GAME.COST_WRONG;
+    addLog(`第 ${i + 1} 題答錯，扣 ${GAME.COST_WRONG} 次`);
+    setMsg($("puzzleMsg"), `答錯，扣 ${GAME.COST_WRONG} 次。`, "bad");
   }
   save(); render();
 }
 function oneClick() {
   const i = state.current;
-  if (state.puzzles[i].solved) return;
-  const cost = steps(i) * ONE_CLICK_MULT;
+  if (!canAct(i)) return;
+  const cost = steps(i) * GAME.ONE_CLICK_MULT;
   if (!spend(cost)) return render();
   markSolved(i, `一鍵解決，花 ${cost} 次`);
   setMsg($("puzzleMsg"), `已破解，花了 ${cost} 次。`, "ok");
   save(); render();
 }
+function markSolved(i, how) {
+  const p = state.puzzles[i];
+  p.solved = true; p.r = 0; p.k = 0; p.u = [];
+  addLog(`第 ${i + 1} 題破解（${how}）`);
+  checkTrap();
+}
+
+// ===== 陷阱 =====
+// 進到陷阱題（成為下一個要破的題目）時觸發；有備著的工具就自動擋下
+function checkTrap() {
+  const f = frontier();
+  GAME.TRAPS.forEach((t, k) => {
+    if (t.at - 1 !== f || state.triggered.includes(k)) return;
+    state.triggered.push(k);
+    const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool];
+    let text;
+    if (state.tools[tt.tool] > 0) {
+      state.tools[tt.tool]--;
+      text = `第 ${t.at} 題的陷阱「${tt.name}」被備著的${tool.name}擋下`;
+    } else {
+      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。解危工具：${tool.name}`;
+      if (t.type === 1) state.dos = true;
+      if (t.type === 4) state.malware = true;
+      if (t.type === 2) {
+        const p = state.puzzles[f], len = PUZZLES[f].text.length;
+        state.tampered[f] = { r: p.r, k: p.k };
+        p.r = 1 + Math.floor(Math.random() * (len - 1)); p.k = 1 + Math.floor(Math.random() * 25); p.u = [];
+      }
+      if (t.type === 3) state.lock = { idx: f, until: Date.now() + GAME.RANSOM_SECONDS * 1000 };
+    }
+    addLog(text);
+    alertText = "💥 " + text;
+  });
+}
+// 輸入工具：有對應的陷阱正在作用就解除，否則備著
+function useTool(id) {
+  const tool = GAME.TOOLS[id];
+  let fixed = false;
+  if (id === 1 && state.dos) { state.dos = false; fixed = true; }
+  if (id === 4 && state.malware) { state.malware = false; fixed = true; }
+  if (id === 3 && state.lock && Date.now() < state.lock.until) { state.lock = null; fixed = true; }
+  if (id === 2) {
+    const idx = Object.keys(state.tampered).map(Number).find(i => !state.puzzles[i].solved);
+    if (idx !== undefined) {
+      Object.assign(state.puzzles[idx], state.tampered[idx]); state.puzzles[idx].u = [];
+      delete state.tampered[idx]; fixed = true;
+    }
+  }
+  if (!fixed) state.tools[id]++;
+  const text = fixed ? `${tool.name}：危機解除` : `${tool.name}已備著，遇到對應陷阱會自動擋下`;
+  addLog(text);
+  return text;
+}
+function payRansom() {
+  if (!state.lock) return;
+  if (!spend(GAME.RANSOM_PAY)) return render();
+  addLog(`付了 ${GAME.RANSOM_PAY} 次贖金，第 ${state.lock.idx + 1} 題解鎖`);
+  state.lock = null;
+  save(); render();
+}
+
+// ===== 收碼 =====
 function redeem() {
   const text = $("redeemInput").value.trim();
   if (!text) return setMsg($("redeemMsg"), "請先貼上訊息", "bad");
-  const r = Codec.extractScore(text);
-  if (!r) return setMsg($("redeemMsg"), "找不到有效的送分代碼", "bad");
-  if (r.n <= state.maxN) {
-    setMsg($("redeemMsg"), `已經收過了（A 累計 ${r.n} 題，你已收到 ${state.maxN} 題）`, "bad");
-  } else {
-    const gain = (r.n - state.maxN) * POINTS_PER_CORRECT;
-    state.energy += gain;
+  const r = Codec.extract(text);
+  if (!r) return setMsg($("redeemMsg"), "找不到有效的代碼", "bad");
+  const team = Team.get();
+
+  if (r.kind === "score") {
+    if (r.n <= state.maxN) return setMsg($("redeemMsg"), `已經收過了（A 累計 ${r.n} 題，你已收到 ${state.maxN} 題）`, "bad");
+    const gain = (r.n - state.maxN) * GAME.B_PER_CORRECT;
+    state.energy += gain; state.maxN = r.n;
     addLog(`收分 +${gain}（A 累計 ${r.n} 題）`);
     setMsg($("redeemMsg"), `+${gain} 次互動（A 累計答對 ${r.n} 題）`, "ok");
-    state.maxN = r.n;
-    $("redeemInput").value = "";
+  } else {
+    if (state.used.includes(r.code)) return setMsg($("redeemMsg"), "這個代碼已經輸入過了", "bad");
+    if (r.kind !== "defense") return setMsg($("redeemMsg"), "這個版本不使用這種代碼", "bad");
+    if (r.team !== team) return setMsg($("redeemMsg"), `這是第 ${r.team} 組的工具碼`, "bad");
+    if (!GAME.TOOLS[r.item]) return setMsg($("redeemMsg"), "不認得這個工具", "bad");
+    setMsg($("redeemMsg"), useTool(r.item), "ok");
+    state.used.push(r.code);
   }
+  $("redeemInput").value = "";
   save(); render();
 }
-function select(i) { state.current = i; setMsg($("puzzleMsg"), ""); save(); render(); }
+
+function select(i) {
+  if (!unlocked(i)) return setMsg($("puzzleMsg"), `要先破解第 ${i} 題`, "bad");
+  state.current = i; setMsg($("puzzleMsg"), ""); save(); render();
+}
 
 // ===== 畫面 =====
 function render() {
-  const i = state.current, p = state.puzzles[i];
+  if (state.lock && Date.now() >= state.lock.until) { addLog(`第 ${state.lock.idx + 1} 題勒索時間到，自動解鎖`); state.lock = null; save(); }
+  const i = state.current, p = state.puzzles[i], locked = isLocked(i);
   $("energy").textContent = state.energy;
-  $("solvedCount").textContent = `${state.puzzles.filter(x => x.solved).length}/${PUZZLES.length}`;
+  $("solvedCount").textContent = `${solvedCount()}/${PUZZLES.length}`;
+
+  const alerts = [];
+  if (alertText) alerts.push(alertText);
+  if (state.dos) alerts.push("⚠ DoS 作用中：旋鈕、後悔每次多花 1（需要防火牆）");
+  if (state.malware) alerts.push("⚠ 病毒作用中：部分字母被遮住（需要防毒軟體）");
+  $("alert").style.display = alerts.length ? "" : "none";
+  $("alert").innerHTML = alerts.map(esc).join("<br>");
+
+  const inv = Object.entries(state.tools).filter(([, n]) => n).map(([id, n]) => `${GAME.TOOLS[id].name} ×${n}`);
+  $("inv").textContent = inv.length ? "備著的工具：" + inv.join("　") : "";
 
   $("grid").innerHTML = "";
   PUZZLES.forEach((_, j) => {
     const b = document.createElement("button");
-    b.textContent = j + 1;
+    b.textContent = unlocked(j) ? j + 1 : "🔒";
+    b.disabled = !unlocked(j);
     if (state.puzzles[j].solved) b.classList.add("solved");
     if (j === i) b.classList.add("current");
     b.onclick = () => select(j);
     $("grid").appendChild(b);
   });
 
-  $("puzzleTitle").textContent = `第 ${i + 1} 題` + (p.solved ? "（已破解）" : "");
+  $("puzzleTitle").textContent = `第 ${i + 1} 題` + (p.solved ? "（已破解）" : locked ? "（被勒索）" : "");
   const shown = p.solved ? PUZZLES[i].text : view(i);
   $("cipher").innerHTML = [...shown].map(c => c === " " ? '<span class="sp">·</span>' : c).join("");
   $("cipher").classList.toggle("solved", p.solved);
-  $("opsArea").style.display = p.solved ? "none" : "";
+  $("cipher").classList.toggle("locked", locked);
 
-  const cost = steps(i) * ONE_CLICK_MULT;
+  $("lockArea").style.display = locked ? "" : "none";
+  if (locked) {
+    const sec = Math.ceil((state.lock.until - Date.now()) / 1000);
+    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒、付 ${GAME.RANSOM_PAY} 次贖金，或請 C 買解密工具。`;
+    $("payBtn").textContent = `付 ${GAME.RANSOM_PAY} 次解鎖`;
+    $("payBtn").disabled = state.energy < GAME.RANSOM_PAY;
+  }
+  $("opsArea").style.display = p.solved || locked ? "none" : "";
+  $("nextBtn").style.display = p.solved && i < PUZZLES.length - 1 ? "" : "none";
+
+  const cost = steps(i) * GAME.ONE_CLICK_MULT;
   $("oneClickBtn").textContent = `一鍵解決（花 ${cost} 次）`;
   $("oneClickBtn").disabled = state.energy < cost;
-  ["keyMinus", "keyPlus", "rotMinus"].forEach(id => $(id).disabled = state.energy < COST_STEP);
-  $("submitBtn").disabled = $("submitViewBtn").disabled = state.energy < COST_WRONG;
+  ["keyMinus", "keyPlus", "rotMinus"].forEach(id => { $(id).disabled = state.energy < stepCost(); });
+  $("submitBtn").disabled = state.energy < GAME.COST_WRONG;
+  const undoCost = GAME.COST_UNDO + (state.dos ? 1 : 0);
+  $("undoBtn").textContent = `↶ 後悔（花 ${undoCost} 次）`;
+  $("undoBtn").disabled = !p.u.length || state.energy < undoCost;
 
-  $("log").innerHTML = state.log.map(l => `<li>${l}</li>`).join("");
-}
-
-// ===== 複製（clipboard API，不支援時改選取文字） =====
-async function copyText(text, el) {
-  try { await navigator.clipboard.writeText(text); setMsg(el, "已複製", "ok"); }
-  catch (e) {
-    const t = document.createElement("textarea");
-    t.value = text; document.body.appendChild(t); t.select();
-    try { document.execCommand("copy"); setMsg(el, "已複製", "ok"); } catch (e2) { setMsg(el, "請長按代碼手動複製", "bad"); }
-    t.remove();
-  }
+  $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
 }
 
 // ===== 綁定 =====
-$("keyMinus").onclick = () => shiftKey(-1);
-$("keyPlus").onclick = () => shiftKey(1);
-$("rotMinus").onclick = rotMinus;
-$("submitBtn").onclick = () => submit($("answerInput").value);
-$("answerInput").onkeydown = e => { if (e.key === "Enter") submit($("answerInput").value); };
-$("submitViewBtn").onclick = () => submit(view(state.current));
+$("keyMinus").onclick = () => knob(p => { p.k = (p.k + 25) % 26; });
+$("keyPlus").onclick = () => knob(p => { p.k = (p.k + 1) % 26; });
+$("rotMinus").onclick = () => knob((p, len) => { p.r = (p.r - 1 + len) % len; });
+$("submitBtn").onclick = submit;
+$("answerInput").onkeydown = e => { if (e.key === "Enter") submit(); };
 $("oneClickBtn").onclick = oneClick;
-$("redeemBtn").onclick = redeem;
-
-let testMsg = "";
-$("testGen").onclick = () => {
-  const n = Math.max(0, parseInt($("testN").value, 10) || 0);
-  const code = Codec.encodeScore(n);
-  testMsg = `A 送分（累計 ${n} 題）→ ${code}`;
-  $("testCode").textContent = code;
-};
-$("testCopy").onclick = () => { if (testMsg) copyText(testMsg, $("redeemMsg")); };
+$("undoBtn").onclick = undo;
+$("payBtn").onclick = payRansom;
+$("nextBtn").onclick = () => { alertText = ""; select(state.current + 1); };
+$("redeemBtn").onclick = () => { alertText = ""; redeem(); };
+$("addBtn").onclick = () => { state.energy += 50; save(); render(); };
 $("resetBtn").onclick = () => {
-  if (confirm("確定清除 B 的所有資料？")) { state = freshState(); save(); render(); setMsg($("redeemMsg"), "已清除", "ok"); }
+  if (confirm("確定清除 B 的所有資料？")) { state = freshState(); alertText = ""; save(); render(); setMsg($("redeemMsg"), "已清除", "ok"); }
 };
-
-render();
+setInterval(() => { if (state.lock) render(); }, 1000);
+exposeTestHooks({ role: "B", receive: text => { $("redeemInput").value = text; alertText = ""; redeem(); return $("redeemMsg").textContent; } });
+Team.bind($("teamBtn"), render);
 </script>
 </body>
 </html>

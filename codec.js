@@ -4,7 +4,7 @@
 const Codec = (() => {
   const KEY = [0x3a, 0x91, 0x5c, 0xe7, 0x12, 0xb4, 0x6f, 0x08, 0xd3, 0x47, 0xa9, 0x2e, 0x7b, 0xc5, 0x60, 0x9d];
   const VERSION = 1;
-  const TYPE = { SCORE: 0, ATTACK: 1, TRADE: 2, PHASE: 3 };
+  const TYPE = { SCORE: 0, ATTACK: 1, TRADE: 2, PHASE: 3, DEFENSE: 4 };
 
   const ks = (s, i) => KEY[(s + i) & 15] ^ ((s * 31 + i * 17) & 255);
 
@@ -66,6 +66,43 @@ const Codec = (() => {
     return { n: v.value };
   }
 
+  // 攻擊碼：payload = [攻擊方 4 bit｜目標 4 bit, 每個攻擊 1 byte（道具 4 bit｜延遲 4 bit）…]，最多 3 個
+  const encodeAttack = (from, to, attacks) =>
+    encode(TYPE.ATTACK, [((from & 15) << 4) | (to & 15), ...attacks.slice(0, 3).map(a => ((a.item & 15) << 4) | (a.delay & 15))]);
+
+  // 防禦碼：payload = [組別, 道具]
+  const encodeDefense = (team, item) => encode(TYPE.DEFENSE, [team & 255, item & 255]);
+
+  // 解析任一種代碼
+  function parse(code) {
+    const r = decode(code);
+    if (r.error) return r;
+    const p = r.payload;
+    if (r.type === TYPE.SCORE) {
+      const v = readVarint(p, 0);
+      return v ? { kind: "score", n: v.value } : { error: "代碼不完整" };
+    }
+    if (r.type === TYPE.ATTACK) {
+      if (p.length < 2) return { error: "代碼不完整" };
+      return { kind: "attack", from: p[0] >> 4, to: p[0] & 15, attacks: p.slice(1, 4).map(b => ({ item: b >> 4, delay: b & 15 })) };
+    }
+    if (r.type === TYPE.DEFENSE) {
+      if (p.length < 2) return { error: "代碼不完整" };
+      return { kind: "defense", team: p[0], item: p[1] };
+    }
+    return { error: "目前不支援這種代碼，請重新整理網頁" };
+  }
+
+  // 從貼上的整段訊息找出任一種有效代碼（取最後一個）
+  function extract(text) {
+    const tokens = (text.match(/[A-Za-z0-9_-]{4,}/g) || []).reverse();
+    for (const t of tokens) {
+      const r = parse(t);
+      if (!r.error) return { code: t, ...r };
+    }
+    return null;
+  }
+
   // 從貼上的整段訊息找出送分代碼（取最後一個有效的）。
   function extractScore(text) {
     const tokens = (text.match(/[A-Za-z0-9_-]{4,}/g) || []).reverse();
@@ -76,7 +113,7 @@ const Codec = (() => {
     return null;
   }
 
-  return { TYPE, encode, decode, encodeScore, decodeScore, extractScore, varint, readVarint };
+  return { TYPE, encode, decode, encodeScore, decodeScore, extractScore, encodeAttack, encodeDefense, parse, extract, varint, readVarint };
 })();
 
 if (typeof module !== "undefined") module.exports = Codec;

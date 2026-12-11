@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>A 答題手</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <h1>A 答題手</h1>
+  <button id="teamBtn" class="team">選組</button>
+  <div class="stats"><div><b id="nCount">0</b>累計答對</div></div>
+</header>
+<main>
+  <section class="card">
+    <div id="quiz"></div>
+    <div id="quizMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>送分給 B</h2>
+    <p class="hint">代碼記的是「累計答對幾題」。可以答好幾題再送一次，B 貼最新的代碼就會補齊。</p>
+    <div id="sendText" class="codebox">還沒有答對的題目</div>
+    <div class="row"><button id="copyBtn">複製送分訊息</button></div>
+    <div id="copyMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>開發測試</summary>
+      <div class="row"><button id="resetBtn" class="ghost">清除 A 的所有資料</button></div>
+    </details>
+  </section>
+</main>
+
+<script src="./codec.js"></script>
+<script src="./questions.js"></script>
+<script src="./common.js"></script>
+<script>
+const STORE_KEY = "dsg-a-v1";
+const fresh = () => ({ order: QUESTIONS.map((_, i) => i), pos: 0, n: 0 });
+let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
+const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+
+const message = () => `第 ${Team.get()} 組 A 送分（累計 ${state.n} 題）→ ${Codec.encodeScore(state.n)}`;
+
+function render() {
+  $("nCount").textContent = state.n;
+  renderQuiz($("quiz"), state, (ok, q) => {
+    if (ok) { state.n++; setMsg($("quizMsg"), `答對！${q.e}`, "ok"); }
+    else setMsg($("quizMsg"), `答錯。正解：${q.o[0]}。${q.e}`, "bad");
+    save(); render();
+  });
+  $("sendText").textContent = state.n ? message() : "還沒有答對的題目";
+  $("copyBtn").disabled = !state.n;
+}
+
+$("copyBtn").onclick = () => { const m = message(); $("sendText").textContent = m; copyText(m, $("copyMsg")); };
+$("resetBtn").onclick = () => { if (confirm("清除 A 的所有資料？")) { state = fresh(); save(); setMsg($("quizMsg"), ""); render(); } };
+exposeTestHooks({ role: "A", outgoing: () => (state.n ? message() : null) });
+Team.bind($("teamBtn"), render);
+</script>
+</body>
+</html>

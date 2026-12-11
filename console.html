@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>電腦測試台</title>
+<link rel="stylesheet" href="./style.css">
+<style>
+  body { background: #e9ecf2; }
+  .bar { position: sticky; top: 0; z-index: 10; background: var(--ink); color: #fff; padding: 8px 12px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .bar h1 { font-size: 16px; margin: 0 8px 0 0; }
+  .bar label { font-size: 13px; display: flex; align-items: center; gap: 4px; }
+  .bar select { width: auto; padding: 4px 6px; font-size: 14px; }
+  .bar button { padding: 6px 12px; font-size: 14px; }
+  .bar .sep { width: 1px; align-self: stretch; background: #45506a; }
+  #log { margin: 8px 12px; padding: 8px 12px; background: #fff; border-radius: 8px; font-size: 13px;
+    max-height: 120px; overflow-y: auto; font-family: "SF Mono", Menlo, monospace; }
+  #log div.bad { color: var(--bad); }
+  .devices { display: flex; gap: 16px; padding: 8px 12px 24px; overflow-x: auto; align-items: flex-start; }
+  .device { flex: 0 0 auto; background: #fff; border-radius: 18px; padding: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  .device .top { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 6px; font-size: 14px; font-weight: 600; }
+  .device .top button { padding: 4px 10px; font-size: 12px; }
+  .device iframe { display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>電腦測試台</h1>
+  <label>組別 <select id="team"></select></label>
+  <label>縮放 <select id="zoom"><option value="1">100%</option><option value="0.85">85%</option><option value="0.7">70%</option></select></label>
+  <span class="sep"></span>
+  <span id="transfers"></span>
+  <span class="sep"></span>
+  <button id="reloadAll" class="ghost">全部重新整理</button>
+  <button id="clearAll" class="ghost">清除全部資料</button>
+</div>
+<div id="log"></div>
+<div id="devices" class="devices"></div>
+
+<script src="./common.js"></script>
+<script>
+// ===== 設定：要增減裝置或傳遞按鈕，只改這裡 =====
+const DEVICES = [
+  { id: "a", label: "A 答題手", src: "a.html" },
+  { id: "b", label: "B 破解手", src: "b.html" },
+  { id: "c", label: "C 防守手", src: "c.html" },
+];
+const TRANSFERS = [
+  { from: "a", to: "b", label: "A → B 送分" },
+  { from: "c", to: "b", label: "C → B 工具" },
+];
+const STORAGE_PREFIX = "dsg-";       // 遊戲資料在 localStorage 的前綴
+const SCREEN = { width: 390, height: 780 };  // 模擬手機畫面大小
+
+// ===== 以下為測試台本體 =====
+const frames = {};
+
+function log(text, bad) {
+  const d = document.createElement("div");
+  d.textContent = `${new Date().toLocaleTimeString("zh-TW", { hour12: false })} ${text}`;
+  if (bad) d.className = "bad";
+  $("log").prepend(d);
+}
+
+// 取得某台裝置的測試介面；同源才拿得到，file:// 開啟時會失敗
+function hooks(id) {
+  try { return frames[id].contentWindow.DSG || null; } catch (e) { return null; }
+}
+const labelOf = id => DEVICES.find(d => d.id === id).label;
+
+function transfer(t) {
+  const from = hooks(t.from), to = hooks(t.to);
+  if (!from || !to) return log(`${t.label}：測試介面還沒載入（請用網址或本機伺服器開啟，不要直接開檔案）`, true);
+  if (!from.outgoing) return log(`${t.label}：${labelOf(t.from)} 沒有提供 outgoing()`, true);
+  if (!to.receive) return log(`${t.label}：${labelOf(t.to)} 沒有提供 receive()`, true);
+  const text = from.outgoing();
+  if (!text) return log(`${t.label}：${labelOf(t.from)} 目前沒有要送出的訊息`, true);
+  const result = to.receive(text);
+  log(`${t.label}：${text} ⇒ ${result}`);
+}
+
+function reload(id) { frames[id].src = frames[id].src; }
+function reloadAll() { DEVICES.forEach(d => reload(d.id)); }
+
+function build() {
+  $("team").innerHTML = Array.from({ length: GAME.TEAM_COUNT }, (_, i) => `<option value="${i + 1}">第 ${i + 1} 組</option>`).join("");
+  $("team").value = Team.get() || 1;
+  if (!Team.get()) localStorage.setItem(Team.KEY, $("team").value);  // 讓各頁不用再跳選組畫面
+  $("team").onchange = () => { localStorage.setItem(Team.KEY, $("team").value); log(`切換到第 ${$("team").value} 組`); reloadAll(); };
+
+  TRANSFERS.forEach(t => {
+    const b = document.createElement("button");
+    b.textContent = t.label;
+    b.onclick = () => transfer(t);
+    $("transfers").appendChild(b);
+    $("transfers").append(" ");
+  });
+
+  DEVICES.forEach(d => {
+    const box = document.createElement("div");
+    box.className = "device";
+    box.innerHTML = `<div class="top"><span>${d.label}</span><button class="ghost">重新整理</button></div>`;
+    const f = document.createElement("iframe");
+    f.src = d.src; f.width = SCREEN.width; f.height = SCREEN.height; f.title = d.label;
+    box.appendChild(f);
+    box.querySelector("button").onclick = () => reload(d.id);
+    frames[d.id] = f;
+    $("devices").appendChild(box);
+  });
+
+  $("zoom").onchange = () => { $("devices").style.zoom = $("zoom").value; };
+  $("reloadAll").onclick = reloadAll;
+  $("clearAll").onclick = () => {
+    if (!confirm("清除 A、B、C 的所有資料？（保留組別）")) return;
+    Object.keys(localStorage).filter(k => k.startsWith(STORAGE_PREFIX) && k !== Team.KEY).forEach(k => localStorage.removeItem(k));
+    log("已清除全部資料");
+    reloadAll();
+  };
+  log("同一台電腦上三個畫面共用瀏覽器儲存空間，組別也共用。");
+}
+build();
+</script>
+</body>
+</html>

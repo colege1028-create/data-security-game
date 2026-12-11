@@ -82,9 +82,13 @@
       <div class="row"><input id="answer" type="text" autocomplete="off" autocapitalize="off"></div>
       <div class="row">
         <button id="submitBtn">送出答案</button>
+      </div>
+      <div class="row">
+        <button id="undoBtn" class="ghost">↶ 後悔</button>
         <button id="oneClickBtn" class="ghost">一鍵解決</button>
       </div>
     </div>
+    <div class="row"><button id="nextBtn">下一題 →</button></div>
     <div id="msg" class="msg"></div>
   </section>
 
@@ -98,7 +102,7 @@
 
 <script>
 // ===== 共用規則 =====
-const START_ENERGY = 300, COST_WRONG = 3, ONE_CLICK_MULT = 3;
+const START_ENERGY = 300, COST_WRONG = 3, ONE_CLICK_MULT = 3, COST_UNDO = 3;
 
 // ===== 工具 =====
 const $ = id => document.getElementById(id);
@@ -411,23 +415,36 @@ TYPES.push({
 let energy, cur, states;
 function resetAll() {
   energy = START_ENERGY; cur = { t: 0, p: 0 };
-  states = TYPES.map(T => T.puzzles.map(p => ({ st: T.init(p), solved: false })));
+  states = TYPES.map(T => T.puzzles.map(p => ({ st: T.init(p), solved: false, undo: [] })));
 }
 resetAll();
 
 const T = () => TYPES[cur.t], P = () => T().puzzles[cur.p], S = () => states[cur.t][cur.p];
 const setMsg = (text, kind) => { $("msg").textContent = text; $("msg").className = "msg" + (kind ? " " + kind : ""); };
 
-function solve(how) { S().solved = true; setMsg(`破解！${how}　答案：${T().answerOf(P())}`, "ok"); }
+function solve(how) { S().solved = true; S().undo = []; setMsg(`破解！${how}　答案：${T().answerOf(P())}`, "ok"); }
 
 function press(k) {
   if (k.disabled || S().solved) return;
   if (energy < k.cost) return setMsg(`互動次數不足（需要 ${k.cost}）`, "bad");
   energy -= k.cost; setMsg("");
+  if (k.cost > 0) S().undo.push(JSON.stringify(S().st));  // 免費操作不記，避免花 3 次退回免費的一步
   k.run();
   if (T().auto && T().auto(P(), S().st)) solve("登入成功");
+  else if (T().steps(P(), S().st) === 0) solve("試出解答！");  // 已調到解答，直接變綠
   render();
 }
+function undo() {
+  const s = S();
+  if (s.solved || !s.undo.length) return;
+  if (energy < COST_UNDO) return setMsg(`互動次數不足（需要 ${COST_UNDO}）`, "bad");
+  energy -= COST_UNDO;
+  s.st = JSON.parse(s.undo.pop());
+  setMsg(`退回上一步，扣 ${COST_UNDO} 次。`);
+  render();
+}
+// 同一題型內，一題解完才能進下一題
+const unlocked = i => i === 0 || states[cur.t][i - 1].solved;
 function submit() {
   const a = $("answer").value;
   if (S().solved || !a.trim()) return;
@@ -452,7 +469,7 @@ function render() {
   $("module").textContent = T().module;
   $("intro").textContent = T().intro;
   $("puzzleChips").innerHTML = T().puzzles.map((_, i) =>
-    `<button class="${i === cur.p ? "on" : ""} ${states[cur.t][i].solved ? "solved" : ""}" data-p="${i}">第 ${i + 1} 題</button>`).join("");
+    `<button class="${i === cur.p ? "on" : ""} ${states[cur.t][i].solved ? "solved" : ""}" data-p="${i}" ${unlocked(i) ? "" : "disabled"}>${unlocked(i) ? "" : "🔒 "}第 ${i + 1} 題</button>`).join("");
 
   const s = S();
   $("display").innerHTML = T().view(P(), s.st);
@@ -469,6 +486,11 @@ function render() {
   });
 
   $("answerArea").style.display = s.solved ? "none" : "";
+  const last = cur.p >= T().puzzles.length - 1;
+  $("nextBtn").style.display = s.solved && !(last && cur.t >= TYPES.length - 1) ? "" : "none";
+  $("nextBtn").textContent = last ? "下一種題型 →" : "下一題 →";
+  $("undoBtn").textContent = `↶ 後悔（花 ${COST_UNDO} 次）`;
+  $("undoBtn").disabled = !s.undo.length || energy < COST_UNDO;
   $("answer").placeholder = T().placeholder;
   const cost = T().steps(P(), s.st) * ONE_CLICK_MULT;
   $("oneClickBtn").textContent = `一鍵解決（花 ${cost} 次）`;
@@ -477,7 +499,12 @@ function render() {
 }
 
 $("typeChips").onclick = e => { const b = e.target.closest("button"); if (b) { cur = { t: +b.dataset.t, p: 0 }; setMsg(""); render(); } };
-$("puzzleChips").onclick = e => { const b = e.target.closest("button"); if (b) { cur.p = +b.dataset.p; setMsg(""); render(); } };
+$("puzzleChips").onclick = e => { const b = e.target.closest("button"); if (b && unlocked(+b.dataset.p)) { cur.p = +b.dataset.p; setMsg(""); render(); } };
+$("undoBtn").onclick = undo;
+$("nextBtn").onclick = () => {
+  if (cur.p < T().puzzles.length - 1) cur.p++; else cur = { t: cur.t + 1, p: 0 };
+  setMsg(""); render();
+};
 $("submitBtn").onclick = submit;
 $("answer").onkeydown = e => { if (e.key === "Enter") submit(); };
 $("oneClickBtn").onclick = oneClick;
