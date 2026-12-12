@@ -281,7 +281,7 @@ function exposeTestHooks(hooks) {
 // steps：[{ text, focus: ["元素 id"], done: () => bool, next: true, urgent: true }]
 //   text、focus 可以是函式（依目前狀態變化）
 //   next：說明型步驟，按「下一步」才算完成
-//   urgent：插隊步驟（例如踩到陷阱），未完成時優先顯示，不算進步驟編號
+//   urgent：插隊步驟（例如踩到陷阱），未完成時優先顯示，不算進步驟編號；title 是插隊時的標題
 // 頁面每次 render 後呼叫 tut.update()；tut.flag(k, v) 記錄頁面狀態以外的動作（例如按過複製）
 // tut.onEnd：教學完成、關閉或跳過時呼叫（頁面可設成 render，解除教學中的限制）
 function mountTutorial(role, steps, finalText) {
@@ -330,7 +330,7 @@ function mountTutorial(role, steps, finalText) {
           lastKey = key;
           if (focus.length) document.body.classList.add("tut-lock");
           const n = steps.indexOf(cur);
-          bar.innerHTML = `<div class="tut-head"><b>${urgent ? "新手教學・處理陷阱" : `新手教學 ${k + 1}/${main.length}`}</b><span data-tut="skip">跳過教學</span></div>
+          bar.innerHTML = `<div class="tut-head"><b>${urgent ? `新手教學・${urgent.title || "注意"}` : `新手教學 ${k + 1}/${main.length}`}</b><span data-tut="skip">跳過教學</span></div>
             <p>${val(cur.text)}</p>${cur.next ? `<div class="row"><button data-tut="next${n}">下一步</button></div>` : ""}`;
           return;
         }

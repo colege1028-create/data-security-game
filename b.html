@@ -350,6 +350,9 @@ function spend(cost) {
   return true;
 }
 const canAct = i => !state.settled && !state.puzzles[i].solved && !isLocked(i);
+// 新手教學防呆：教學中，讓距離變遠（價格變高）的操作，若扣完後剩下的次數不夠走完這題就擋下；往答案前進的操作一律放行
+const tutTight = (cost, after) => tut.active() && after >= steps(state.current) && state.energy - cost < after * stepCost();
+const TUT_BLOCK = "教學保護：這步會讓價格變高，次數會不夠。換個方向按。";
 
 // ===== 旋鈕與作答 =====
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -365,6 +368,11 @@ function knob(n) {
   const k = TY(i).knobs(PUZZLES[i], p.st)[n];
   if (!k || k.disabled) return;
   const free = k.cost === 0;
+  if (!free) {
+    const sim = clone(p.st);
+    TY(i).knobs(PUZZLES[i], sim)[n].run();
+    if (tutTight(stepCost(), TY(i).steps(PUZZLES[i], sim))) return setMsg($("puzzleMsg"), TUT_BLOCK, "bad");
+  }
   if (!free && !spend(stepCost())) return render();
   if (!free) pushUndo(i);   // 免費操作不記，避免花次數退回免費的一步
   k.run();
@@ -377,6 +385,7 @@ function undo() {
   const i = state.current, p = state.puzzles[i];
   if (!canAct(i) || !p.u.length) return;
   const cost = undoCost();
+  if (tutTight(cost, TY(i).steps(PUZZLES[i], p.u[p.u.length - 1]))) return setMsg($("puzzleMsg"), "教學保護：次數不夠，先不要後悔。", "bad");
   if (!spend(cost)) return render();
   p.st = p.u.pop();
   setMsg($("puzzleMsg"), `退回上一步，扣 ${cost} 次。`);
@@ -386,11 +395,15 @@ function undo() {
 function submit() {
   const i = state.current, text = $("answerInput").value;
   if (!canAct(i) || !text.trim()) return;
-  if (state.energy < wrongCost()) return setMsg($("puzzleMsg"), `作答至少要有 ${wrongCost()} 次互動（答錯會扣）`, "bad");
+  // 教學中次數吃緊時，答錯不扣（避免把解這題需要的次數扣光）
+  const tight = tut.active() && state.energy - wrongCost() < steps(i) * stepCost();
+  if (!tight && state.energy < wrongCost()) return setMsg($("puzzleMsg"), `作答至少要有 ${wrongCost()} 次互動（答錯會扣）`, "bad");
   if (TY(i).check(PUZZLES[i], text)) {
     markSolved(i, "作答");
     setMsg($("puzzleMsg"), "答對了！沒有扣次數。", "ok");
     $("answerInput").value = "";
+  } else if (tight) {
+    setMsg($("puzzleMsg"), "答錯了（教學中這次不扣）。", "bad");
   } else {
     const cost = wrongCost();
     state.energy -= cost;
@@ -720,8 +733,10 @@ const tut = mountTutorial("B", [
   { text: () => `第 1 題：按 key、rotation 讓價格變小（還差 ${steps(0)} 步），看出整句就輸入答案。`, done: () => p0().solved, focus: ["puzzleCard"] },
   { text: "按「下一題」。第 2 題：切換篩選，找出成功登入的攻擊者 IP。", done: () => state.puzzles[1].solved, focus: ["puzzleCard"] },
   { text: "繼續往下解，直到第 2–5 題的陷阱都處理掉。", done: openingHandled, focus: ["puzzleCard"] },
-  { urgent: true, text: () => `踩到陷阱！當面跟工程師說要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，再把他傳到群組的代碼貼到這裡。`,
+  { urgent: true, title: "處理陷阱", text: () => `踩到陷阱！當面跟工程師說要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，再把他傳到群組的代碼貼到這裡。`,
     done: () => !activeTraps().length, focus: ["redeemCard", "alert"] },
+  { urgent: true, title: "次數不夠", text: "次數不夠走下一步了。請分析師再傳最新的送分代碼，貼到這裡。",
+    done: () => state.maxN < 1 || state.puzzles[state.current].solved || isLocked(state.current) || state.energy >= stepCost(), focus: ["redeemCard"] },
 ], "卡住時可以用「一鍵解決」直接過。第 41 題起每題都有陷阱。比賽結束時按「結算」，把結算碼傳給主持人。");
 Team.bind($("teamBtn"), render, "B");
 </script>

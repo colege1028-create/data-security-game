@@ -147,7 +147,7 @@ function render() {
   const allKnown = nextIntel(cov) < 0;
   $("intelBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱的種類（${GAME.INTEL_COST} 點）`;
   // 教學中查到開場的陷阱就先停，避免連點把點數花光
-  $("intelBtn").disabled = allKnown || ap() < GAME.INTEL_COST || (tut.active() && state.intelN >= OPENING.length);
+  $("intelBtn").disabled = allKnown || ap() < GAME.INTEL_COST || (tut.active() && state.intelN >= intelLimit());
 
   $("toolList").innerHTML = Object.entries(GAME.TOOLS).map(([id, t]) => `
     <div class="item"><div><div class="name">${t.name}${state.bought[id] ? `<span class="need">已買 ${state.bought[id]}</span>` : ""}</div><div class="desc">${t.desc}</div></div>
@@ -164,19 +164,24 @@ $("intelList").onclick = e => {
   if (b) { const k = +b.dataset.k; buyTool(GAME.TRAP_TYPES[GAME.TRAPS[k].type].tool, true); }
 };
 $("intelBtn").onclick = buyIntel;
-$("toolCopy").onclick = () => { copyText(state.lastTool, $("copyMsg")); tut.flag("sent", state.lastTool); };
+$("toolCopy").onclick = () => { copyText(state.lastTool, $("copyMsg")); tut.flag("sent", state.lastTool); render(); };
 $("addBtn").onclick = () => { state.bonus += 5; save(); render(); };
 $("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
-// 新手教學：答前三題拿點數 → 查出開場四個陷阱 → 一次買齊 → 一次傳出（展示「買一群、送一次」）
+// 新手教學：答前三題拿點數 → 第一輪「查 1、買 1、送 1」→ 第二輪「查 3、買 3、送 1」（展示一次送出多個工具）
 const OPENING = GAME.TRAPS.map((_, k) => k).filter(k => GAME.TRAPS[k].at <= 5);   // 開場陷阱（第 2–5 題）
 const openingLeft = () => { const cov = covered(); return OPENING.filter(k => !cov.has(k)).length; };
 const unsent = () => !!state.lastTool && tut.flag("sent") !== state.lastTool;
+const toolsTotal = () => Object.values(state.bought).reduce((a, b) => a + b, 0);
+const intelLimit = () => (tut.flag("sent") ? OPENING.length : 1);   // 教學中查詢的上限：第一輪 1 個，第二輪查滿開場
 const tut = mountTutorial("C", [
-  { text: `答對 ${GAME.C_OPENING.n} 題，開局每題 ${GAME.C_OPENING.points} 點。答錯會暫停 5 秒。`, done: () => state.correct >= GAME.C_OPENING.n, focus: ["quiz"] },
-  { text: () => `按「查下一個陷阱的種類」，查出開場的 ${OPENING.length} 個陷阱（已查 ${Math.min(state.intelN, OPENING.length)} 個）。`, done: () => state.intelN >= OPENING.length, focus: ["intelBtn"] },
-  { text: () => `點清單裡的陷阱，${OPENING.length} 個全部買下（還差 ${openingLeft()} 個）。先不用傳。`, done: () => openingLeft() === 0, focus: ["intelList"] },
-  { text: "按「複製工具代碼」，貼到群組：一則代碼就包含剛買的全部工具。", done: () => !unsent(), focus: ["sendCard"] },
-], `之後也可以先買好幾個，再一次傳出最新的代碼。破譯師會當面告訴你缺什麼；萬能防禦（${GAME.TOOLS[GAME.UNIVERSAL_TOOL].cost} 點）能一次解除所有作用中的陷阱。從現在起題目出現 30 秒後會自動公開答案，照樣給分。`);
+  { text: `答對 ${GAME.C_OPENING.n} 題，開局每題 ${GAME.C_OPENING.points} 點。`, done: () => state.correct >= GAME.C_OPENING.n, focus: ["quiz"] },
+  { text: "按「查下一個陷阱的種類」，查 1 個。", done: () => state.intelN >= 1, focus: ["intelBtn"] },
+  { text: "點清單裡的陷阱，買它的工具。", done: () => toolsTotal() >= 1, focus: ["intelList"] },
+  { text: "按「複製工具代碼」，貼到群組給破譯師。", done: () => !!tut.flag("sent"), focus: ["sendCard"] },
+  { text: () => `再查 3 個（已查 ${Math.max(0, Math.min(state.intelN, OPENING.length) - 1)}/3）。`, done: () => state.intelN >= OPENING.length, focus: ["intelBtn"] },
+  { text: () => `3 個全部買下（還差 ${openingLeft()} 個），先不用傳。`, done: () => openingLeft() === 0, focus: ["intelList"] },
+  { text: "按「複製工具代碼」，一次傳出：一則代碼就包含剛買的 3 個工具。", done: () => openingLeft() === 0 && !unsent(), focus: ["sendCard"] },
+], `之後也可以先買好幾個，再一次傳出最新的代碼。破譯師會當面告訴你缺什麼。從現在起題目出現 30 秒後會自動公開答案，照樣給分。`);
 tut.onEnd = render;
 const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); }, paused: tut.active });
 exposeTestHooks({ role: "C", outgoing: () => state.lastTool || null });
