@@ -42,13 +42,13 @@
 <script>
 // ===== 設定：要增減裝置或傳遞按鈕，只改這裡 =====
 const DEVICES = [
-  { id: "a", label: "A 答題手", src: "a.html" },
-  { id: "b", label: "B 破解手", src: "b.html" },
-  { id: "c", label: "C 防守手", src: "c.html" },
+  { id: "a", label: roleTitle("A"), src: "a.html" },
+  { id: "b", label: roleTitle("B"), src: "b.html" },
+  { id: "c", label: roleTitle("C"), src: "c.html" },
 ];
 const TRANSFERS = [
-  { from: "a", to: "b", label: "A → B 送分" },
-  { from: "c", to: "b", label: "C → B 工具" },
+  { from: "a", to: "b", label: "分析師 → 破譯師：送分" },
+  { from: "c", to: "b", label: "工程師 → 破譯師：工具" },
 ];
 const STORAGE_PREFIX = "dsg-";       // 遊戲資料在 localStorage 的前綴
 const SCREEN = { width: 390, height: 780 };  // 模擬手機畫面大小
@@ -89,7 +89,7 @@ function build() {
   $("team").onchange = () => {
     const t = Team.normalize($("team").value);
     if (!Team.valid(t)) { log(`隊伍格式不對：${$("team").value}（要是英文字母加 1–${Team.MAX_NUM}）`, true); $("team").value = Team.get(); return; }
-    Team.set(t); $("team").value = t; log(`切換到 ${t} 隊`); reloadAll();
+    Team.set(t); $("team").value = t; log(`切換到 ${t}`); reloadAll();
   };
 
   TRANSFERS.forEach(t => {

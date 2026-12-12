@@ -1,5 +1,13 @@
 // A、B、C 共用：遊戲參數、組別選擇、複製、答題元件。
 
+// 職位名稱：要改名只改這裡（頁面標題、訊息都會跟著變）
+const ROLES = {
+  A: { title: "資安分析師", short: "分析師", job: "答題，提供破譯所需的資源" },
+  B: { title: "密碼破譯師", short: "破譯師", job: "破解密文，處理陷阱，負責結算" },
+  C: { title: "防禦工程師", short: "工程師", job: "答題賺點數，查陷阱情報，準備解危工具" },
+};
+const roleTitle = k => `${k}・${ROLES[k].title}`;
+
 const GAME = {
   B_START: 100,        // B 開場就有的互動次數
   B_PER_CORRECT: 20,   // A 答對一題，B 得到的互動次數
@@ -78,7 +86,7 @@ const Team = {
   pick(onPick) {
     const box = document.createElement("div");
     box.className = "overlay";
-    box.innerHTML = `<div class="card"><h2>輸入隊伍</h2>
+    box.innerHTML = `<div class="card"><h2>輸入隊伍代號</h2>
       <p class="hint">英文字母加數字 1–${this.MAX_NUM}，例如 A1、B2。同隊的 A、B、C 要輸入一樣的。</p>
       <input type="text" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="A1" value="${this.get()}">
       <div class="row"><button>確定</button></div><div class="msg"></div></div>`;
@@ -95,7 +103,7 @@ const Team = {
   },
   // 綁定頁首的隊伍按鈕；還沒設定時先跳出輸入框
   bind(btn, onChange) {
-    const show = () => { btn.textContent = `${this.get()} 隊`; };
+    const show = () => { btn.textContent = this.get(); };
     btn.onclick = () => this.pick(() => { show(); onChange(); });
     if (this.get()) { show(); onChange(); } else this.pick(() => { show(); onChange(); });
   },

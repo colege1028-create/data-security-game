@@ -4,7 +4,7 @@
 const Codec = (() => {
   const KEY = [0x3a, 0x91, 0x5c, 0xe7, 0x12, 0xb4, 0x6f, 0x08, 0xd3, 0x47, 0xa9, 0x2e, 0x7b, 0xc5, 0x60, 0x9d];
   const VERSION = 1;
-  const TYPE = { SCORE: 0, ATTACK: 1, TRADE: 2, PHASE: 3, DEFENSE: 4 };
+  const TYPE = { SCORE: 0, ATTACK: 1, TRADE: 2, PHASE: 3, DEFENSE: 4, RESULT: 5 };
 
   const ks = (s, i) => KEY[(s + i) & 15] ^ ((s * 31 + i * 17) & 255);
 
@@ -73,6 +73,37 @@ const Codec = (() => {
   // 防禦碼：payload = [組別, 道具]
   const encodeDefense = (team, item) => encode(TYPE.DEFENSE, [team & 255, item & 255]);
 
+  // 結算碼：依 RESULT_FIELDS 順序寫入 varint，最後接隊員名字（每個名字：UTF-8 長度＋內容）
+  // 要加欄位時只能接在 RESULT_FIELDS 最後面，舊代碼缺的欄位會讀成 0
+  const RESULT_FIELDS = ["team", "solved", "lastSolveSec", "totalSec", "energy", "aCorrect", "toolsUsed", "trapsHit", "fixesPaid"];
+  function encodeResult(r) {
+    const bytes = RESULT_FIELDS.flatMap(k => varint(Math.max(0, Math.round(r[k] || 0))));
+    const names = (r.names || []).slice(0, 3);
+    bytes.push(names.length);
+    names.forEach(n => { const u = [...new TextEncoder().encode(String(n).slice(0, 20))]; bytes.push(...varint(u.length), ...u); });
+    return encode(TYPE.RESULT, [RESULT_FIELDS.length, ...bytes]);
+  }
+  function decodeResult(p) {
+    let pos = 1, n = p[0];
+    const r = {};
+    for (let i = 0; i < n; i++) {
+      const v = readVarint(p, pos);
+      if (!v) return { error: "結算碼不完整" };
+      if (i < RESULT_FIELDS.length) r[RESULT_FIELDS[i]] = v.value;
+      pos = v.pos;
+    }
+    RESULT_FIELDS.forEach(k => { if (r[k] === undefined) r[k] = 0; });
+    r.names = [];
+    const count = p[pos++] || 0;
+    for (let i = 0; i < count; i++) {
+      const len = readVarint(p, pos);
+      if (!len) break;
+      r.names.push(new TextDecoder().decode(new Uint8Array(p.slice(len.pos, len.pos + len.value))));
+      pos = len.pos + len.value;
+    }
+    return { kind: "result", ...r };
+  }
+
   // 解析任一種代碼
   function parse(code) {
     const r = decode(code);
@@ -90,6 +121,7 @@ const Codec = (() => {
       if (p.length < 2) return { error: "代碼不完整" };
       return { kind: "defense", team: p[0], item: p[1] };
     }
+    if (r.type === TYPE.RESULT) return p.length ? decodeResult(p) : { error: "代碼不完整" };
     return { error: "目前不支援這種代碼，請重新整理網頁" };
   }
 
@@ -113,7 +145,7 @@ const Codec = (() => {
     return null;
   }
 
-  return { TYPE, encode, decode, encodeScore, decodeScore, extractScore, encodeAttack, encodeDefense, parse, extract, varint, readVarint };
+  return { TYPE, encode, decode, encodeScore, decodeScore, extractScore, encodeAttack, encodeDefense, encodeResult, parse, extract, varint, readVarint };
 })();
 
 if (typeof module !== "undefined") module.exports = Codec;

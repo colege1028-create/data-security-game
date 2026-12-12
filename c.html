@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>C 防守手</title>
+<title>C・防禦工程師</title>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header>
-  <h1>C 防守手</h1>
+  <h1 id="roleTitle">C・防禦工程師</h1>
   <button id="teamBtn" class="team">選組</button>
   <div class="stats"><div><b id="ap">0</b>行動點</div></div>
 </header>
@@ -19,15 +19,15 @@
   </section>
 
   <section class="card">
-    <h2>情報：B 的題目裡藏著陷阱</h2>
+    <h2>情報：破譯師的題目裡藏著陷阱</h2>
     <div id="intelList"></div>
     <div class="row"><button id="posBtn" class="ghost">查下一個陷阱在第幾題</button></div>
     <div id="intelMsg" class="msg"></div>
   </section>
 
   <section class="card">
-    <h2>解危工具：買給自己的 B</h2>
-    <p class="hint">B 被陷阱困住時輸入就能解除；先輸入的話會備著，遇到時自動擋下。</p>
+    <h2>解危工具：買給自己的破譯師</h2>
+    <p class="hint">破譯師被陷阱困住時輸入就能解除；先輸入的話會備著，遇到時自動擋下。</p>
     <div id="toolList"></div>
     <div id="toolOut" class="codebox" style="display:none"></div>
     <div class="row"><button id="toolCopy" class="ghost" style="display:none">複製工具訊息</button></div>
@@ -55,6 +55,7 @@
 <script src="./common.js"></script>
 <script>
 const STORE_KEY = "dsg-c-v4";
+$("roleTitle").textContent = document.title = roleTitle("C");
 // C 和 A 用同一套題目、同樣順序，方便討論
 const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, correct: 0, bonus: 0, spent: 0,
   intelPos: 0, intelType: [], log: [] });
@@ -90,12 +91,12 @@ function buyType(k) {
 function buyTool(id) {
   const tool = GAME.TOOLS[id];
   if (!pay(tool.cost, $("toolMsg"))) return render();
-  const text = `${Team.get()} 隊 C → B 解危工具（${tool.name}）→ ${Codec.encodeDefense(Team.code(Team.get()), +id)}`;
+  const text = `${Team.get()} ${ROLES.C.short} → ${ROLES.B.short}：${tool.name} → ${Codec.encodeDefense(Team.code(Team.get()), +id)}`;
   addLog(text);
   state.lastTool = text;  // 最近一次產生的工具訊息（測試台用）
   $("toolOut").style.display = ""; $("toolOut").textContent = text;
   $("toolCopy").style.display = ""; $("toolCopy").onclick = () => copyText(text, $("toolMsg"));
-  setMsg($("toolMsg"), `買了「${tool.name}」，複製後傳給自己的 B`, "ok");
+  setMsg($("toolMsg"), `買了「${tool.name}」，複製後傳給自己的${ROLES.B.short}`, "ok");
   save(); render();
 }
 

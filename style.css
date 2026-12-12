@@ -50,3 +50,9 @@ details summary { font-size: 13px; color: var(--muted); cursor: pointer; }
 .item .name { font-weight: 600; } .item .desc { font-size: 12px; color: var(--muted); }
 .item button { flex: 0 0 auto; padding: 8px 12px; font-size: 14px; }
 .slot { display: grid; grid-template-columns: 1.4fr 1fr; gap: 6px; margin-top: 6px; }
+/* 窄螢幕：頁首的職位名稱、隊伍、數字擠在一起時縮小 */
+@media (max-width: 400px) {
+  header h1 { font-size: 14px; }
+  .stats { gap: 8px; font-size: 11px; }
+  .stats b { font-size: 17px; }
+}

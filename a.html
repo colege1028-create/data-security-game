@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>A 答題手</title>
+<title>A・資安分析師</title>
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header>
-  <h1>A 答題手</h1>
+  <h1 id="roleTitle">A・資安分析師</h1>
   <button id="teamBtn" class="team">選組</button>
   <div class="stats"><div><b id="nCount">0</b>累計答對</div></div>
 </header>
@@ -18,7 +18,7 @@
   </section>
 
   <section class="card">
-    <h2>送分給 B</h2>
+    <h2>送分給破譯師</h2>
     <p class="hint">代碼記的是「累計答對幾題」。可以答好幾題再送一次，B 貼最新的代碼就會補齊。</p>
     <div id="sendText" class="codebox">還沒有答對的題目</div>
     <div class="row"><button id="copyBtn">複製送分訊息</button></div>
@@ -42,7 +42,8 @@ const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, n: 0 });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
-const message = () => `${Team.get()} 隊 A 送分（累計 ${state.n} 題）→ ${Codec.encodeScore(state.n)}`;
+const message = () => `${Team.get()} ${ROLES.A.short}送分（累計 ${state.n} 題）→ ${Codec.encodeScore(state.n)}`;
+$("roleTitle").textContent = document.title = roleTitle("A");
 
 function render() {
   $("nCount").textContent = state.n;

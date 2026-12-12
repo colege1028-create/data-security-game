@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>B 破解手</title>
+<title>B・密碼破譯師</title>
 <link rel="stylesheet" href="./style.css">
 <style>
   .progress { position: relative; height: 12px; background: #eef0f4; border-radius: 6px; margin: 10px 0 6px; }
@@ -35,18 +35,19 @@
 </head>
 <body>
 <header>
-  <h1>B 破解手</h1>
-  <button id="teamBtn" class="team">選組</button>
+  <h1 id="roleTitle">B・密碼破譯師</h1>
+  <button id="teamBtn" class="team">隊伍</button>
   <div class="stats">
     <div><b id="energy">0</b>互動次數</div>
     <div><b id="solvedCount">0</b>已破解</div>
+    <div><b id="elapsed">0:00</b>用時</div>
   </div>
 </header>
 
 <main>
 
   <section class="card">
-    <h2>收碼：貼上 A 的送分或 C 的解危工具</h2>
+    <h2>收碼：貼上分析師的送分或工程師的解危工具</h2>
     <textarea id="redeemInput" placeholder="整段訊息貼上即可"></textarea>
     <div class="row"><button id="redeemBtn">輸入</button></div>
     <div id="redeemMsg" class="msg"></div>
@@ -86,6 +87,18 @@
     </div>
     <div class="row"><button id="nextBtn">下一題 →</button></div>
     <div id="puzzleMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>結算</h2>
+    <p class="hint">比賽結束時按下結算，產生結算碼交給主持人排名。結算後就不能再破題。</p>
+    <label class="hint">隊員名字（選填，會一起放進結算碼）</label>
+    <div id="names"></div>
+    <div id="summary" class="hint" style="margin-top:8px"></div>
+    <div class="row"><button id="settleBtn">結算並產生代碼</button></div>
+    <div id="resultOut" class="codebox" style="display:none"></div>
+    <div class="row"><button id="resultCopy" class="ghost" style="display:none">複製結算訊息</button></div>
+    <div id="settleMsg" class="msg"></div>
   </section>
 
   <section class="card">
@@ -147,6 +160,12 @@ const freshState = () => ({
   ransom: false,                       // 勒索：解除前每進到新的一題都先鎖住
   tampered: {},    // 被竄改的題目：題目索引 → 原本的 r、k
   lock: null,      // 勒索：{ idx, until }
+  // 結算用的紀錄
+  startAt: null,     // 進入破解畫面（輸入隊伍後）的時間，用時從這裡開始算
+  lastSolveAt: null, // 最後一次破解的時間，排名同題數時比這個
+  fixesPaid: 0,      // 付次數解除陷阱的次數
+  names: ["", "", ""],
+  settled: null,     // 結算：{ at, text }
 });
 let state = (() => {
   try {
@@ -189,7 +208,7 @@ function spend(cost) {
   state.energy -= cost;
   return true;
 }
-const canAct = i => !state.puzzles[i].solved && !isLocked(i);
+const canAct = i => !state.settled && !state.puzzles[i].solved && !isLocked(i);
 
 // ===== 旋鈕與作答 =====
 function pushUndo(i) {
@@ -247,6 +266,7 @@ function oneClick() {
 function markSolved(i, how) {
   const p = state.puzzles[i];
   p.solved = true; p.r = 0; p.k = 0; p.u = [];
+  state.lastSolveAt = Date.now();
   addLog(`第 ${i + 1} 題破解（${how}）`);
   checkTrap();
 }
@@ -267,7 +287,7 @@ function checkTrap() {
       state.tools[tt.tool]--;
       text = `第 ${t.at} 題的陷阱「${tt.name}」被備著的${tool.name}擋下`;
     } else {
-      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請 C 買「${tool.name}」，或付次數解除`;
+      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請${ROLES.C.short}買「${tool.name}」，或付次數解除`;
       if (t.type === 1) state.dos = true;
       if (t.type === 2) { state.tamperOn = true; state.tamperOps = 0; }
       if (t.type === 3) state.ransom = true;
@@ -326,11 +346,12 @@ function resolveTrap(type) {
 }
 // 付次數直接解除
 function payFix(type) {
-  if (!activeTraps().includes(type)) return;
+  if (state.settled || !activeTraps().includes(type)) return;
   const cost = fixCost(type);
   if (state.energy < cost) { alertText = `互動次數不足，解除要 ${cost} 次`; return render(); }
   state.energy -= cost;
   resolveTrap(type);
+  state.fixesPaid = (state.fixesPaid || 0) + 1;
   alertText = "";
   addLog(`付 ${cost} 次解除「${GAME.TRAP_TYPES[type].name}」`);
   save(); render();
@@ -347,6 +368,7 @@ function useTool(id) {
 
 // ===== 收碼 =====
 function redeem() {
+  if (state.settled) return setMsg($("redeemMsg"), "已經結算，不能再收碼", "bad");
   const text = $("redeemInput").value.trim();
   if (!text) return setMsg($("redeemMsg"), "請先貼上訊息", "bad");
   const r = Codec.extract(text);
@@ -362,7 +384,7 @@ function redeem() {
   } else {
     if (state.used.includes(r.code)) return setMsg($("redeemMsg"), "這個代碼已經輸入過了", "bad");
     if (r.kind !== "defense") return setMsg($("redeemMsg"), "這個版本不使用這種代碼", "bad");
-    if (r.team !== Team.code(team)) return setMsg($("redeemMsg"), `這是 ${Team.name(r.team)} 隊的工具碼，不是你們隊的`, "bad");
+    if (r.team !== Team.code(team)) return setMsg($("redeemMsg"), `這是 ${Team.name(r.team)} 的工具碼，不是你們隊伍的`, "bad");
     if (!GAME.TOOLS[r.item]) return setMsg($("redeemMsg"), "不認得這個工具", "bad");
     setMsg($("redeemMsg"), useTool(r.item), "ok");
     state.used.push(r.code);
@@ -376,8 +398,44 @@ function select(i) {
   state.current = i; setMsg($("puzzleMsg"), ""); save(); render();
 }
 
+// ===== 結算 =====
+const secs = t => (state.startAt && t ? Math.max(0, Math.round((t - state.startAt) / 1000)) : 0);
+const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+function resultData() {
+  return {
+    team: Team.code(Team.get()), solved: solvedCount(),
+    lastSolveSec: secs(state.lastSolveAt), totalSec: secs(state.settled ? state.settled.at : Date.now()),
+    energy: state.energy, aCorrect: state.maxN, toolsUsed: state.used.length,
+    trapsHit: state.triggered.length, fixesPaid: state.fixesPaid || 0,
+    names: (state.names || []).map(n => n.trim()).filter(Boolean),
+  };
+}
+function settle() {
+  if (state.settled) return;
+  if (!confirm("結算後就不能再破題、收碼。確定要結算嗎？")) return;
+  state.settled = { at: Date.now() };
+  const r = resultData();
+  state.settled.text = `${Team.get()} 結算（破解 ${r.solved} 題，用時 ${fmtTime(r.lastSolveSec)}）→ ${Codec.encodeResult(r)}`;
+  addLog("已結算");
+  save(); render();
+}
+function renderSettle() {
+  const r = resultData();
+  $("summary").innerHTML = `破解 <b>${r.solved}</b> 題｜最後破解於 <b>${fmtTime(r.lastSolveSec)}</b>｜剩餘 ${r.energy} 次｜分析師答對 ${r.aCorrect} 題｜用了 ${r.toolsUsed} 個工具｜踩到 ${r.trapsHit} 個陷阱｜付費解除 ${r.fixesPaid} 次`;
+  $("settleBtn").style.display = state.settled ? "none" : "";
+  $("resultOut").style.display = $("resultCopy").style.display = state.settled ? "" : "none";
+  if (state.settled) $("resultOut").textContent = state.settled.text;
+  $("names").querySelectorAll("input").forEach(el => { el.disabled = !!state.settled; });
+}
+function tickTimer() {
+  const end = state.settled ? state.settled.at : Date.now();
+  $("elapsed").textContent = fmtTime(secs(end));
+}
+
 // ===== 畫面 =====
 function render() {
+  if (!state.startAt) { state.startAt = Date.now(); save(); }  // 輸入隊伍、進入破解畫面才開始計時
+  tickTimer(); renderSettle();
   if (state.lock && Date.now() >= state.lock.until) { addLog(`第 ${state.lock.idx + 1} 題鎖定時間到`); state.lock = null; save(); }
   const i = state.current, p = state.puzzles[i], locked = isLocked(i);
   $("energy").textContent = state.energy;
@@ -394,7 +452,7 @@ function render() {
       extra = `<div class="meter ${left <= 5 ? "danger" : ""}">${Array.from({ length: GAME.TAMPER_EVERY }, (_, n) => `<i class="${n < used ? "on" : ""}"></i>`).join("")}</div>
         <small>格子填滿就打亂題目：還剩 <b>${left}</b> 次操作</small><br>`;
     }
-    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra ? "<br>" + extra : "<br>"}需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請 C 購買）</span>
+    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra ? "<br>" + extra : "<br>"}需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請${ROLES.C.title}購買）</span>
       <button class="ghost" data-fix="${type}" ${state.energy < fixCost(type) ? "disabled" : ""}>付 ${fixCost(type)} 次解除</button></div>`);
   });
   $("alert").style.display = rows.length ? "" : "none";
@@ -420,7 +478,7 @@ function render() {
   $("lockArea").style.display = locked ? "" : "none";
   if (locked) {
     const sec = Math.ceil((state.lock.until - Date.now()) / 1000);
-    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒。解除前每一題都會先被鎖 ${GAME.RANSOM_SECONDS} 秒；請 C 買解密工具，或在上方付 ${fixCost(3)} 次解除。`;
+    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒。解除前每一題都會先被鎖 ${GAME.RANSOM_SECONDS} 秒；請${ROLES.C.short}買解密工具，或在上方付 ${fixCost(3)} 次解除。`;
   }
   $("opsArea").style.display = p.solved || locked ? "none" : "";
   $("nextBtn").style.display = p.solved && i < PUZZLES.length - 1 ? "" : "none";
@@ -460,10 +518,23 @@ $("nextBtn").onclick = () => { alertText = ""; select(state.current + 1); };
 $("redeemBtn").onclick = () => { alertText = ""; redeem(); };
 $("addBtn").onclick = () => { state.energy += 50; save(); render(); };
 $("resetBtn").onclick = () => {
-  if (confirm("確定清除 B 的所有資料？")) { state = freshState(); alertText = ""; save(); render(); setMsg($("redeemMsg"), "已清除", "ok"); }
+  if (confirm("確定清除 B 的所有資料？")) {
+    state = freshState(); alertText = ""; save();
+    $("names").querySelectorAll("input").forEach(el => { el.value = ""; });
+    render(); setMsg($("redeemMsg"), "已清除", "ok");
+  }
 };
-setInterval(() => { if (state.lock) render(); }, 1000);
-exposeTestHooks({ role: "B", receive: text => { $("redeemInput").value = text; alertText = ""; redeem(); return $("redeemMsg").textContent; } });
+setInterval(() => { tickTimer(); if (state.lock) render(); }, 1000);
+$("roleTitle").textContent = document.title = roleTitle("B");
+$("names").innerHTML = ["A", "B", "C"].map((k, i) =>
+  `<div class="row"><input type="text" data-i="${i}" maxlength="20" placeholder="${roleTitle(k)}"></div>`).join("");
+$("names").querySelectorAll("input").forEach(el => {
+  el.value = (state.names || [])[+el.dataset.i] || "";
+  el.oninput = () => { state.names = state.names || ["", "", ""]; state.names[+el.dataset.i] = el.value; save(); };
+});
+$("settleBtn").onclick = settle;
+$("resultCopy").onclick = () => copyText(state.settled.text, $("settleMsg"));
+exposeTestHooks({ role: "B", outgoing: () => (state.settled ? state.settled.text : null), receive: text => { $("redeemInput").value = text; alertText = ""; redeem(); return $("redeemMsg").textContent; } });
 Team.bind($("teamBtn"), render);
 </script>
 </body>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排名</title>
+<link rel="stylesheet" href="./style.css">
+<style>
+  main { max-width: 960px; }
+  textarea { height: 140px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; }
+  tr.top1 td { background: #fef9c3; } tr.top2 td { background: #f1f5f9; } tr.top3 td { background: #fff7ed; }
+  .rank { font-size: 20px; font-weight: 700; }
+  .names { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>排名</h1>
+  <div class="stats"><div><b id="count">0</b>隊</div></div>
+</header>
+<main>
+  <section class="card">
+    <h2>貼上結算訊息</h2>
+    <p class="hint">可以一次貼上很多則（例如整段群組聊天紀錄），會自動找出所有結算碼。同一隊貼了好幾次時，保留最晚結算的那一筆。</p>
+    <textarea id="input" placeholder="A1 結算（破解 57 題，用時 20:34）→ …"></textarea>
+    <div class="row">
+      <button id="addBtn">加入排名</button>
+      <button id="clearBtn" class="ghost">清空排名</button>
+    </div>
+    <div id="msg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>排名規則：破解題數多者優先；題數相同時，最後一次破解越早越前面</h2>
+    <div style="overflow-x:auto"><table id="table"></table></div>
+  </section>
+</main>
+
+<script src="./codec.js"></script>
+<script src="./common.js"></script>
+<script>
+const STORE_KEY = "dsg-rank-v1";
+let results = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } })();
+const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(results));
+const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+// 從整段文字找出所有結算碼
+function extractAll(text) {
+  const out = [];
+  for (const t of text.match(/[A-Za-z0-9_-]{8,}/g) || []) {
+    const r = Codec.parse(t);
+    if (!r.error && r.kind === "result") out.push(r);
+  }
+  return out;
+}
+
+function add() {
+  const found = extractAll($("input").value);
+  if (!found.length) return setMsg($("msg"), "沒有找到結算碼", "bad");
+  let added = 0, updated = 0;
+  found.forEach(r => {
+    const name = Team.name(r.team), old = results[name];
+    if (!old) added++;
+    else if (r.totalSec >= old.totalSec) updated++;
+    else return;
+    results[name] = { ...r, name };
+  });
+  save(); render();
+  $("input").value = "";
+  setMsg($("msg"), `找到 ${found.length} 個結算碼：新增 ${added} 隊、更新 ${updated} 隊`, "ok");
+}
+
+function render() {
+  const list = Object.values(results).sort((a, b) => b.solved - a.solved || a.lastSolveSec - b.lastSolveSec);
+  $("count").textContent = list.length;
+  let rank = 0;
+  const rows = list.map((r, i) => {
+    const prev = list[i - 1];
+    if (!prev || prev.solved !== r.solved || prev.lastSolveSec !== r.lastSolveSec) rank = i + 1;  // 同分同名次
+    return `<tr class="${rank <= 3 ? "top" + rank : ""}">
+      <td class="rank">${rank}</td>
+      <td><b>${esc(r.name)}</b><div class="names">${r.names.map(esc).join("、")}</div></td>
+      <td class="num"><b>${r.solved}</b></td>
+      <td class="num">${fmtTime(r.lastSolveSec)}</td>
+      <td class="num">${fmtTime(r.totalSec)}</td>
+      <td class="num">${r.energy}</td>
+      <td class="num">${r.aCorrect}</td>
+      <td class="num">${r.toolsUsed}</td>
+      <td class="num">${r.trapsHit}</td>
+      <td class="num">${r.fixesPaid}</td>
+    </tr>`;
+  }).join("");
+  $("table").innerHTML = `<tr><th>名次</th><th>隊伍／隊員</th><th class="num">破解</th><th class="num">最後破解</th><th class="num">結算時間</th>
+    <th class="num">剩餘次數</th><th class="num">分析師答對</th><th class="num">工具</th><th class="num">陷阱</th><th class="num">付費解除</th></tr>` +
+    (rows || '<tr><td colspan="10" class="hint">還沒有資料</td></tr>');
+}
+
+$("addBtn").onclick = add;
+$("clearBtn").onclick = () => { if (confirm("清空所有排名資料？")) { results = {}; save(); render(); setMsg($("msg"), "已清空", "ok"); } };
+render();
+</script>
+</body>
+</html>
