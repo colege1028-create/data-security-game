@@ -149,6 +149,31 @@ function mountRegret(role) {
     location.href = "./index.html";
   };
   (document.querySelector("main") || document.body).appendChild(box);
+  mountWipe();
+}
+
+// 清除這支手機上所有遊戲紀錄：放在最底下、隔一大段空白，並警告不要點；要輸入「清除全部」才生效
+function mountWipe() {
+  if (document.getElementById("wipe")) return;
+  const box = document.createElement("div");
+  box.id = "wipe";
+  box.style.cssText = "margin:240px 0 40px;padding:12px;border:1px dashed #fca5a5;border-radius:10px;text-align:center;font-size:12px;color:#dc2626";
+  box.innerHTML = `<div>⚠ 除非主持人要求，請勿點擊下面的按鈕</div>
+    <div style="color:#9aa1af;margin:4px 0 8px">會清除這支手機上所有遊戲紀錄（代號、角色、分數、破解進度），無法復原</div>
+    <span class="open" style="text-decoration:underline;cursor:pointer">清除所有遊戲紀錄</span>
+    <div class="form" style="display:none;margin-top:10px;text-align:left">
+      <p class="hint">真的要清除的話，請輸入「清除全部」。</p>
+      <div class="row"><input type="text" placeholder="清除全部"><button style="background:#dc2626">清除</button></div>
+      <div class="msg"></div>
+    </div>`;
+  const form = box.querySelector(".form"), input = box.querySelector("input"), msg = box.querySelector(".msg");
+  box.querySelector(".open").onclick = () => { form.style.display = form.style.display ? "" : "none"; };
+  box.querySelector("button").onclick = () => {
+    if (input.value.trim() !== "清除全部") return setMsg(msg, "請輸入「清除全部」四個字", "bad");
+    Object.keys(localStorage).filter(k => k.startsWith("dsg-")).forEach(k => localStorage.removeItem(k));
+    location.href = "./index.html";
+  };
+  (document.querySelector("main") || document.body).appendChild(box);
 }
 
 // 答題元件：A、C 共用同一套題目與順序，方便兩人討論。
