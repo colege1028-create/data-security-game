@@ -23,6 +23,14 @@
   .inv { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .trap-row { line-height: 1.5; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
   .trap-row button { flex: 0 0 auto; padding: 6px 10px; font-size: 13px; }
+  /* 竄改倒數：格子一格格填滿，滿了就發作 */
+  .meter { display: flex; gap: 2px; margin: 6px 0 2px; }
+  .meter i { flex: 1; height: 8px; border-radius: 2px; background: #fde2c8; }
+  .meter i.on { background: var(--warn); }
+  .meter.danger i.on { background: var(--bad); }
+  .corner-left { position: absolute; top: 6px; left: 6px; padding: 2px 8px; font-size: 12px; border-radius: 8px;
+    background: #fff7ed; color: var(--warn); font-weight: 600; }
+  .corner-left.danger { background: #fee2e2; color: var(--bad); }
 </style>
 </head>
 <body>
@@ -59,6 +67,7 @@
     <div class="cipher-wrap">
       <div id="cipher" class="cipher"></div>
       <button id="undoBtn" class="ghost corner" title="後悔：退回上一步">↶ 3</button>
+      <span id="tamperBadge" class="corner-left" style="display:none"></span>
     </div>
 
     <div id="lockArea" style="display:none">
@@ -371,8 +380,13 @@ function render() {
   const rows = alerts.map(esc);
   activeTraps().forEach(type => {
     const t = GAME.TRAP_TYPES[type];
-    const extra = type === 2 ? `（再 ${GAME.TAMPER_EVERY - (state.tamperOps || 0)} 次操作發作）` : "";
-    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra}<br>需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請 C 購買）</span>
+    let extra = "";
+    if (type === 2) {
+      const used = state.tamperOps || 0, left = GAME.TAMPER_EVERY - used;
+      extra = `<div class="meter ${left <= 5 ? "danger" : ""}">${Array.from({ length: GAME.TAMPER_EVERY }, (_, n) => `<i class="${n < used ? "on" : ""}"></i>`).join("")}</div>
+        <small>格子填滿就打亂題目：還剩 <b>${left}</b> 次操作</small><br>`;
+    }
+    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra ? "<br>" + extra : "<br>"}需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請 C 購買）</span>
       <button class="ghost" data-fix="${type}" ${state.energy < fixCost(type) ? "disabled" : ""}>付 ${fixCost(type)} 次解除</button></div>`);
   });
   $("alert").style.display = rows.length ? "" : "none";
@@ -416,6 +430,11 @@ function render() {
   $("undoBtn").title = `後悔：退回上一步（花 ${undoCost()} 次）`;
   $("undoBtn").style.display = p.solved || locked || !p.u.length ? "none" : "";  // 沒有可後悔的步驟就隱藏
   $("undoBtn").disabled = !p.u.length || state.energy < undoCost();
+  // 密文左上角的竄改倒數，B 不用往上看提示也知道
+  const tLeft = GAME.TAMPER_EVERY - (state.tamperOps || 0);
+  $("tamperBadge").style.display = state.tamperOn && !p.solved ? "" : "none";
+  $("tamperBadge").textContent = `竄改倒數 ${tLeft}`;
+  $("tamperBadge").classList.toggle("danger", tLeft <= 5);
 
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
 }
