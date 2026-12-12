@@ -260,18 +260,23 @@ const TYPES = {
     view: (P, st) => `<div class="pin">${st.d.map((x, j) => `<span class="${j === st.pos ? "cur" : ""}">${x}</span>`).join("")}</div>
       <div class="ms">${st.last == null ? "尚未登入" : `${st.last} ms`}</div>
       <div class="hist">${st.hist.slice().reverse().join("<br>")}</div>`,
-    knobs: (P, st) => [
-      { label: "← 上一位", cost: 0, disabled: st.pos <= 0, run: () => { st.pos--; } },
-      { label: "+1 並登入", run: () => {
-        st.d[st.pos] = (st.d[st.pos] + 1) % 10;
+    // 下一位到最後一位後繞回第一位；±1 改完這一位就立刻登入
+    knobs: (P, st) => {
+      const login = delta => () => {
+        st.d[st.pos] = (st.d[st.pos] + delta + 10) % 10;
         const guess = st.d.join("");
         let k = 0; while (k < P.pin.length && guess[k] === P.pin[k]) k++;
         st.last = 120 + 45 * k + Math.floor(Math.random() * 12);
         st.hist = [...st.hist, `${guess} → ${st.last} ms`].slice(-5);
-      } },
-      { label: "下一位 →", cost: 0, disabled: st.pos >= P.pin.length - 1, run: () => { st.pos++; } },
-    ],
-    steps: (P, st) => st.last == null && st.d.join("") === P.pin ? 1 : st.d.reduce((a, x, j) => a + (+P.pin[j] - x + 10) % 10, 0),
+      };
+      return [
+        { label: "下一位 →", cost: 0, run: () => { st.pos = (st.pos + 1) % P.pin.length; } },
+        { label: "+1 登入", run: login(1) },
+        { label: "−1 登入", run: login(-1) },
+      ];
+    },
+    steps: (P, st) => st.last == null && st.d.join("") === P.pin ? 1
+      : st.d.reduce((a, x, j) => { const t = (+P.pin[j] - x + 10) % 10; return a + Math.min(t, 10 - t); }, 0),
     check: (P, a) => a.trim() === P.pin,
     answer: P => `PIN ${P.pin}`,
     scramble: (P, st) => { st.d = st.d.map(() => rnd(Math.random, 0, 9)); st.pos = 0; st.last = null; st.hist = []; },
