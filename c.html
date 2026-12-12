@@ -14,7 +14,7 @@
 </header>
 <main>
   <section class="card">
-    <h2>答題賺行動點（答對 +<span id="perCorrect"></span>）</h2>
+    <h2>答題賺行動點（每答對 <span id="perCorrect"></span> 題 +1 點，已答對 <span id="correctCount">0</span> 題）</h2>
     <div id="quiz"></div>
   </section>
 
@@ -60,7 +60,7 @@ const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, correct: 0, bonus:
   intelPos: 0, intelType: [], log: [] });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
-const ap = () => state.correct * GAME.C_PER_CORRECT + state.bonus - state.spent;
+const ap = () => Math.floor(state.correct / GAME.C_CORRECT_PER_POINT) + state.bonus - state.spent;
 function pay(cost, msgEl) {
   if (ap() < cost) { setMsg(msgEl, `行動點不足（需要 ${cost}）`, "bad"); return false; }
   state.spent += cost; return true;
@@ -101,7 +101,8 @@ function buyTool(id) {
 
 function render() {
   $("ap").textContent = ap();
-  $("perCorrect").textContent = GAME.C_PER_CORRECT;
+  $("perCorrect").textContent = GAME.C_CORRECT_PER_POINT;
+  $("correctCount").textContent = state.correct;
 
   $("intelList").innerHTML = GAME.TRAPS.slice(0, state.intelPos).map((t, k) => {
     const known = state.intelType.includes(k), tt = GAME.TRAP_TYPES[t.type];

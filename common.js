@@ -4,7 +4,7 @@ const GAME = {
   TEAM_COUNT: 9,
   B_START: 100,        // B 開場就有的互動次數
   B_PER_CORRECT: 20,   // A 答對一題，B 得到的互動次數
-  C_PER_CORRECT: 1,    // C 答對一題得到的行動點
+  C_CORRECT_PER_POINT: 2,   // C 每答對幾題得到 1 行動點
   COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 5, COST_UNDO: 3,
   RANSOM_SECONDS: 60,
   TRAP_FIX_PAY: 100,   // 每種陷阱都能付這麼多互動次數直接解除
@@ -30,6 +30,8 @@ const GAME = {
     { at: 3, type: 1 }, { at: 6, type: 2 }, { at: 9, type: 4 }, { at: 12, type: 3 },
     { at: 16, type: 1 }, { at: 20, type: 3 }, { at: 24, type: 2 }, { at: 28, type: 4 },
     { at: 33, type: 3 }, { at: 38, type: 1 }, { at: 44, type: 2 }, { at: 50, type: 4 }, { at: 56, type: 3 },
+    { at: 62, type: 1 }, { at: 68, type: 2 }, { at: 74, type: 4 }, { at: 80, type: 3 },
+    { at: 86, type: 1 }, { at: 92, type: 2 }, { at: 98, type: 4 },
   ],
 };
 
