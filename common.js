@@ -8,18 +8,19 @@ const GAME = {
   RANSOM_SECONDS: 60,
   TRAP_FIX_PAY: 100,   // 每種陷阱都能付這麼多互動次數直接解除
   DOS_MULT: 3,         // DoS 作用中，B 所有操作的代價倍數
+  TAMPER_EVERY: 20,    // 竄改作用中，每幾次操作（旋鈕、後悔）就打亂一次目前這題
   INTEL_COST: { pos: 1, type: 1 },   // C 查情報：下一個陷阱在第幾題、是什麼
   // 陷阱種類：B 進到陷阱題時觸發，各組相同；效果都持續到解除為止
   TRAP_TYPES: {
     1: { name: "DoS", desc: "所有操作的代價變三倍", tool: 1 },
-    2: { name: "竄改", desc: "每進到新的一題，key、rotation 都會被打亂", tool: 2 },
+    2: { name: "竄改", desc: "每 20 次操作，目前這題的 key、rotation 就被打亂一次", tool: 2 },
     3: { name: "Ransomware", desc: "每進到新的一題都先被鎖 60 秒", tool: 3 },
     4: { name: "病毒", desc: "一鍵解決的價格被遮住", tool: 4 },
   },
   // 解危工具：C 買，B 輸入。當下有對應陷阱就立刻解除，沒有就備著，遇到時自動擋下。B 也可以付 TRAP_FIX_PAY 次直接解除
   TOOLS: {
     1: { name: "防火牆", cost: 1, desc: "解除 DoS" },
-    2: { name: "備份還原", cost: 2, desc: "解除竄改，並還原目前這題" },
+    2: { name: "備份還原", cost: 2, desc: "解除竄改，並把目前這題還原到最近一次被打亂前" },
     3: { name: "解密工具", cost: 2, desc: "解除 Ransomware" },
     4: { name: "防毒軟體", cost: 2, desc: "清除病毒" },
   },

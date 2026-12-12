@@ -126,7 +126,8 @@ const freshState = () => ({
   tools: { 1: 0, 2: 0, 3: 0, 4: 0 },   // 備著的解危工具
   triggered: [],   // 已觸發的陷阱（TRAPS 索引）
   dos: false, malware: false,          // 持續中的陷阱（都持續到解除為止）
-  tamperOn: false, ransom: false,      // 竄改、勒索：解除前每進到新的一題都會發作
+  tamperOn: false, tamperOps: 0,       // 竄改：作用中每 TAMPER_EVERY 次操作打亂一次目前這題
+  ransom: false,                       // 勒索：解除前每進到新的一題都先鎖住
   tampered: {},    // 被竄改的題目：題目索引 → 原本的 r、k
   lock: null,      // 勒索：{ idx, until }
 });
@@ -187,6 +188,7 @@ function knob(fn) {
   setMsg($("puzzleMsg"), "");
   const p = state.puzzles[i];
   if (p.r === 0 && p.k === 0) { markSolved(i, "試出解答"); setMsg($("puzzleMsg"), "試出解答了！", "ok"); }
+  else tamperTick(i);
   save(); render();
 }
 function undo() {
@@ -196,6 +198,7 @@ function undo() {
   if (!spend(cost)) return render();
   Object.assign(p, p.u.pop());
   setMsg($("puzzleMsg"), `退回上一步，扣 ${cost} 次。`);
+  tamperTick(i);
   save(); render();
 }
 function submit() {
@@ -249,7 +252,7 @@ function checkTrap() {
     } else {
       text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請 C 買「${tool.name}」，或付次數解除`;
       if (t.type === 1) state.dos = true;
-      if (t.type === 2) state.tamperOn = true;
+      if (t.type === 2) { state.tamperOn = true; state.tamperOps = 0; }
       if (t.type === 3) state.ransom = true;
       if (t.type === 4) state.malware = true;
     }
@@ -258,15 +261,21 @@ function checkTrap() {
   });
   applyPersistent(f);
 }
-// 竄改、勒索作用中：對剛進到的這一題發作（每題只發作一次）
+// 竄改作用中：每 TAMPER_EVERY 次操作打亂目前這題；記下打亂前的狀態，備份還原時回到這裡
+function tamperTick(i) {
+  if (!state.tamperOn || state.puzzles[i].solved) return;
+  state.tamperOps = (state.tamperOps || 0) + 1;
+  if (state.tamperOps < GAME.TAMPER_EVERY) return;
+  state.tamperOps = 0;
+  const p = state.puzzles[i], len = PUZZLES[i].text.length;
+  state.tampered[i] = { r: p.r, k: p.k };
+  p.r = 1 + Math.floor(Math.random() * (len - 1)); p.k = 1 + Math.floor(Math.random() * 25); p.u = [];
+  addLog(`竄改：第 ${i + 1} 題被打亂`);
+  alertText = `💥 竄改發作：第 ${i + 1} 題被打亂`;
+}
+// 勒索作用中：對剛進到的這一題發作（每題只發作一次）
 function applyPersistent(f) {
   if (f >= PUZZLES.length) return;
-  if (state.tamperOn && !state.tampered[f]) {
-    const p = state.puzzles[f], len = PUZZLES[f].text.length;
-    state.tampered[f] = { r: p.r, k: p.k };
-    p.r = 1 + Math.floor(Math.random() * (len - 1)); p.k = 1 + Math.floor(Math.random() * 25); p.u = [];
-    addLog(`竄改：第 ${f + 1} 題被打亂`);
-  }
   if (state.ransom && !(state.lock && state.lock.idx === f)) {
     state.lock = { idx: f, until: Date.now() + GAME.RANSOM_SECONDS * 1000 };
     addLog(`Ransomware：第 ${f + 1} 題被鎖 ${GAME.RANSOM_SECONDS} 秒`);
@@ -289,7 +298,7 @@ function resolveTrap(type) {
   if (type === 3) { state.ransom = false; state.lock = null; }
   if (type === 4) state.malware = false;
   if (type === 2) {
-    state.tamperOn = false;
+    state.tamperOn = false; state.tamperOps = 0;
     const idx = tamperedIdx();  // 還原目前這題
     if (idx !== undefined) {
       Object.assign(state.puzzles[idx], state.tampered[idx]); state.puzzles[idx].u = [];
@@ -362,7 +371,8 @@ function render() {
   const rows = alerts.map(esc);
   activeTraps().forEach(type => {
     const t = GAME.TRAP_TYPES[type];
-    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}<br>需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請 C 購買）</span>
+    const extra = type === 2 ? `（再 ${GAME.TAMPER_EVERY - (state.tamperOps || 0)} 次操作發作）` : "";
+    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra}<br>需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請 C 購買）</span>
       <button class="ghost" data-fix="${type}" ${state.energy < fixCost(type) ? "disabled" : ""}>付 ${fixCost(type)} 次解除</button></div>`);
   });
   $("alert").style.display = rows.length ? "" : "none";
