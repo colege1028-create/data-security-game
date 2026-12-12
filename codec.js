@@ -4,7 +4,7 @@
 const Codec = (() => {
   const KEY = [0x3a, 0x91, 0x5c, 0xe7, 0x12, 0xb4, 0x6f, 0x08, 0xd3, 0x47, 0xa9, 0x2e, 0x7b, 0xc5, 0x60, 0x9d];
   const VERSION = 1;
-  const TYPE = { SCORE: 0, ATTACK: 1, TRADE: 2, PHASE: 3, DEFENSE: 4, RESULT: 5 };
+  const TYPE = { SCORE: 0, ATTACK: 1, TRADE: 2, PHASE: 3, DEFENSE: 4, RESULT: 5, TOOLS: 6 };
 
   const ks = (s, i) => KEY[(s + i) & 15] ^ ((s * 31 + i * 17) & 255);
 
@@ -82,6 +82,21 @@ const Codec = (() => {
   // 防禦碼：payload = [組別, 道具]
   const encodeDefense = (team, item, who = "") => encode(TYPE.DEFENSE, [team & 255, item & 255, ...encStr(who)]);
 
+  // 工具同步碼：payload = [工程師代號, 工具種類數 n, 工具 1…n 的累計購買數（varint）]
+  // 和送分碼一樣帶累計值，破譯師只套用比上次多出來的部分；長度要剛好吻合
+  const encodeTools = (team, counts) => encode(TYPE.TOOLS, [team & 255, counts.length, ...counts.flatMap(c => varint(c))]);
+  function decodeTools(p) {
+    if (p.length < 2 || p[1] > 15) return { error: "代碼不完整" };
+    let pos = 2; const counts = [];
+    for (let i = 0; i < p[1]; i++) {
+      const v = readVarint(p, pos);
+      if (!v) return { error: "代碼不完整" };
+      counts.push(v.value); pos = v.pos;
+    }
+    if (pos !== p.length) return { error: "代碼不完整" };
+    return { kind: "tools", team: p[0], counts };
+  }
+
   // 結算碼：依 RESULT_FIELDS 順序寫入 varint，最後接隊員名字（每個名字：UTF-8 長度＋內容）
   // 要加欄位時只能接在 RESULT_FIELDS 最後面，舊代碼缺的欄位會讀成 0
   // team = 破譯師代號；aCode、cCode = 分析師、工程師代號＋1（0 表示沒收到過他們的代碼）
@@ -138,6 +153,7 @@ const Codec = (() => {
       return { kind: "defense", team: p[0], item: p[1], who: who ? who.value : "" };
     }
     if (r.type === TYPE.RESULT) return p.length ? decodeResult(p) : { error: "代碼不完整" };
+    if (r.type === TYPE.TOOLS) return decodeTools(p);
     return { error: "目前不支援這種代碼，請重新整理網頁" };
   }
 
@@ -161,7 +177,7 @@ const Codec = (() => {
     return null;
   }
 
-  return { TYPE, encode, decode, encodeScore, decodeScore, extractScore, encodeAttack, encodeDefense, encodeResult, parse, extract, varint, readVarint };
+  return { TYPE, encode, decode, encodeScore, decodeScore, extractScore, encodeAttack, encodeDefense, encodeTools, encodeResult, parse, extract, varint, readVarint };
 })();
 
 if (typeof module !== "undefined") module.exports = Codec;

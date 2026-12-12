@@ -291,11 +291,11 @@ const PUZZLES = TEXTS.map((_, i) => {
 const TY = i => TYPES[PUZZLES[i].type];
 
 // ===== 狀態 =====
-const STORE_KEY = "dsg-b-v4";
+const STORE_KEY = "dsg-b-v5";
 const freshState = () => ({
   energy: GAME.B_START, maxN: 0, current: 0, log: [],
   puzzles: PUZZLES.map((P, i) => ({ st: TY(i).init(P), solved: false, u: [] })),
-  used: [],        // 輸入過的工具碼
+  toolsGot: {},    // 已收到的工具累計數（工具編號 → 數量）；工具碼帶累計值，只套用多出來的部分
   tools: { 1: 0, 2: 0, 3: 0, 4: 0 },   // 備著的解危工具
   triggered: [],   // 已觸發的陷阱（TRAPS 索引）
   dos: false, malware: false,          // 持續中的陷阱（都持續到解除為止）
@@ -525,13 +525,20 @@ function redeem() {
     if (Team.valid(r.who)) state.members = { ...(state.members || {}), A: r.who };  // 送分碼帶分析師代號
     addLog(`收分 +${gain}（${r.who || "?"}，累計 ${r.n} 題）`);
     setMsg($("redeemMsg"), `+${gain} 次互動（累計答對 ${r.n} 題）`, "ok");
-  } else {
-    if (state.used.includes(r.code)) return setMsg($("redeemMsg"), "這個代碼已經輸入過了", "bad");
-    if (r.kind !== "defense") return setMsg($("redeemMsg"), "這個版本不使用這種代碼", "bad");
-    if (!GAME.TOOLS[r.item]) return setMsg($("redeemMsg"), "不認得這個工具", "bad");
+  } else if (r.kind === "tools") {
+    // 每種工具只套用比已收到的累計數多出來的部分；舊的工具碼不會重複生效
+    const got = state.toolsGot, texts = [];
+    r.counts.forEach((c, j) => {
+      const id = j + 1;
+      if (!GAME.TOOLS[id]) return;
+      for (let n = got[id] || 0; n < c; n++) texts.push(useTool(id));
+      got[id] = Math.max(got[id] || 0, c);
+    });
+    if (!texts.length) return setMsg($("redeemMsg"), "沒有新的工具（這則已經收過了）", "bad");
     state.members = { ...(state.members || {}), C: Team.name(r.team) };  // 工具碼帶工程師代號
-    setMsg($("redeemMsg"), useTool(r.item), "ok");
-    state.used.push(r.code);
+    setMsg($("redeemMsg"), texts.join("；"), "ok");
+  } else {
+    return setMsg($("redeemMsg"), "這個版本不使用這種代碼", "bad");
   }
   $("redeemInput").value = "";
   save(); render();
@@ -550,7 +557,7 @@ function resultData() {
   return {
     team: Team.code(Team.get("B")), solved: solvedCount(),
     lastSolveSec: secs(state.lastSolveAt), totalSec: secs(state.settled ? state.settled.at : Date.now()),
-    energy: state.energy, aCorrect: state.maxN, toolsUsed: state.used.length,
+    energy: state.energy, aCorrect: state.maxN, toolsUsed: Object.values(state.toolsGot).reduce((a, n) => a + n, 0),
     trapsHit: state.triggered.length, fixesPaid: state.fixesPaid || 0,
     aCode: teamCodes()[0] ? Team.code(teamCodes()[0]) + 1 : 0,
     cCode: teamCodes()[2] ? Team.code(teamCodes()[2]) + 1 : 0,

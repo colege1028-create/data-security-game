@@ -27,7 +27,7 @@
 
   <section class="card">
     <h2>解危工具：買給自己的破譯師</h2>
-    <p class="hint">破譯師被陷阱困住時輸入就能解除；先輸入的話會備著，遇到時自動擋下。</p>
+    <p class="hint">破譯師被陷阱困住時輸入就能解除；先輸入的話會備著，遇到時自動擋下。每次買完產生的代碼都包含目前買過的全部工具，傳最新的一則就好。</p>
     <div id="toolList"></div>
     <div id="toolOut" class="codebox" style="display:none"></div>
     <div class="row"><button id="toolCopy" class="ghost" style="display:none">複製工具訊息</button></div>
@@ -54,11 +54,11 @@
 <script src="./questions.js"></script>
 <script src="./common.js"></script>
 <script>
-const STORE_KEY = "dsg-c-v4";
+const STORE_KEY = "dsg-c-v5";
 $("roleTitle").textContent = document.title = roleTitle("C");
 // C 和 A 用同一套題目、同樣順序，方便討論
 const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, correct: 0, bonus: 0, spent: 0,
-  intelPos: 0, intelType: [], log: [] });
+  intelPos: 0, intelType: [], log: [], bought: {}, lastTool: null });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 const ap = () => Math.floor(state.correct / GAME.C_CORRECT_PER_POINT) + state.bonus - state.spent;
@@ -88,14 +88,19 @@ function buyType(k) {
 }
 
 // ===== 工具 =====
+// 工具同步碼帶「每種工具的累計購買數」，破譯師只套用比上次多出來的部分
+const toolIds = () => Object.keys(GAME.TOOLS).map(Number).sort((a, b) => a - b);
+function toolMessage() {
+  const ids = toolIds(), counts = ids.map(id => state.bought[id] || 0);
+  const list = ids.filter(id => state.bought[id]).map(id => `${GAME.TOOLS[id].name}×${state.bought[id]}`).join("、");
+  return `${Team.get("C")} 工具（累計）：${list} → ${Codec.encodeTools(Team.code(Team.get("C")), counts)}`;
+}
 function buyTool(id) {
   const tool = GAME.TOOLS[id];
   if (!pay(tool.cost, $("toolMsg"))) return render();
-  const text = `${Team.get("C")} 工具：${tool.name} → ${Codec.encodeDefense(Team.code(Team.get("C")), +id)}`;
-  addLog(text);
-  state.lastTool = text;  // 最近一次產生的工具訊息（測試台用）
-  $("toolOut").style.display = ""; $("toolOut").textContent = text;
-  $("toolCopy").style.display = ""; $("toolCopy").onclick = () => copyText(text, $("toolMsg"));
+  state.bought[id] = (state.bought[id] || 0) + 1;
+  state.lastTool = toolMessage();  // 最新的同步訊息（也給測試台用）
+  addLog(state.lastTool);
   setMsg($("toolMsg"), `買了「${tool.name}」，複製後傳給自己的${ROLES.B.short}`, "ok");
   save(); render();
 }
@@ -116,14 +121,17 @@ function render() {
   $("posBtn").disabled = allKnown || ap() < GAME.INTEL_COST.pos;
 
   $("toolList").innerHTML = Object.entries(GAME.TOOLS).map(([id, t]) => `
-    <div class="item"><div><div class="name">${t.name}</div><div class="desc">${t.desc}</div></div>
+    <div class="item"><div><div class="name">${t.name}${state.bought[id] ? `（已買 ${state.bought[id]}）` : ""}</div><div class="desc">${t.desc}</div></div>
     <button data-id="${id}" ${ap() < t.cost ? "disabled" : ""}>買（${t.cost} 點）</button></div>`).join("");
+  $("toolOut").style.display = $("toolCopy").style.display = state.lastTool ? "" : "none";
+  $("toolOut").textContent = state.lastTool || "";
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
 }
 
 $("intelList").onclick = e => { const b = e.target.closest("button[data-k]"); if (b) buyType(+b.dataset.k); };
 $("toolList").onclick = e => { const b = e.target.closest("button[data-id]"); if (b) buyTool(b.dataset.id); };
 $("posBtn").onclick = buyPos;
+$("toolCopy").onclick = () => copyText(state.lastTool, $("toolMsg"));
 $("addBtn").onclick = () => { state.bonus += 5; save(); render(); };
 $("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
 const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); } });
