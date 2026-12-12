@@ -35,15 +35,18 @@ const GAME = {
     5: { name: "萬能防禦", cost: 7, desc: "解除所有正在作用的陷阱；沒有的話預先拆除下一個陷阱（任何種類）" },
   },
   UNIVERSAL_TOOL: 5,
-  // 陷阱位置（題號從 1 起算）與種類；寫死在遊戲裡
+  // 陷阱位置（題號從 1 起算）與種類；寫死在遊戲裡，各組相同
+  // 前期：零星的固定位置；後期（LATE_FROM 題起）：每題一個，種類依 LATE_CYCLE 固定循環
+  LATE_FROM: 41,
+  LATE_CYCLE: [1, 2, 4, 3],   // DoS → 竄改 → 病毒 → Ransomware
   TRAPS: [
     { at: 3, type: 1 }, { at: 6, type: 2 }, { at: 9, type: 4 }, { at: 12, type: 3 },
     { at: 16, type: 1 }, { at: 20, type: 3 }, { at: 24, type: 2 }, { at: 28, type: 4 },
-    { at: 33, type: 3 }, { at: 38, type: 1 }, { at: 44, type: 2 }, { at: 50, type: 4 }, { at: 56, type: 3 },
-    { at: 62, type: 1 }, { at: 68, type: 2 }, { at: 74, type: 4 }, { at: 80, type: 3 },
-    { at: 86, type: 1 }, { at: 92, type: 2 }, { at: 98, type: 4 },
+    { at: 33, type: 3 }, { at: 38, type: 1 },
   ],
 };
+// 後期陷阱：LATE_FROM 到第 100 題，每題一個
+for (let at = GAME.LATE_FROM, n = 0; at <= 100; at++, n++) GAME.TRAPS.push({ at, type: GAME.LATE_CYCLE[n % GAME.LATE_CYCLE.length] });
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

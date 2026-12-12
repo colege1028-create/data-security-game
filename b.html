@@ -292,7 +292,7 @@ const PUZZLES = TEXTS.map((_, i) => {
 const TY = i => TYPES[PUZZLES[i].type];
 
 // ===== 狀態 =====
-const STORE_KEY = "dsg-b-v7";
+const STORE_KEY = "dsg-b-v8";
 const freshState = () => ({
   energy: GAME.B_START, maxN: 0, current: 0, log: [],
   puzzles: PUZZLES.map((P, i) => ({ st: TY(i).init(P), solved: false, u: [] })),
