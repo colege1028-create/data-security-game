@@ -19,7 +19,21 @@
   .cipher .sp { color: #b6bdcc; }
   .cipher.solved { background: #dcfce7; color: var(--ok); }
   .cipher.locked { background: #fee2e2; color: var(--bad); }
-  .ops button { padding: 14px 0; font-size: 17px; }
+  /* Vigenère：同顏色的字母共用同一格位移 */
+  .s0 { color: #2563eb; } .s1 { color: #ea580c; } .s2 { color: #9333ea; }
+  /* Log 分析 */
+  .cipher.logs { font-size: 12px; text-align: left; letter-spacing: 0; line-height: 1.5; max-height: 320px; overflow: auto; padding: 10px 8px; }
+  .cipher.logs div { white-space: pre; } .cipher.logs .fail { color: var(--bad); }
+  .cipher .count { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  /* Timing attack */
+  .pin { display: flex; justify-content: center; gap: 8px; }
+  .pin span { width: 42px; padding: 6px 0; border: 2px solid #d5d9e0; border-radius: 8px; background: #fff; }
+  .pin span.cur { border-color: var(--main); }
+  .cipher .ms { font-size: 22px; margin-top: 6px; }
+  .cipher .hist { font-size: 13px; color: var(--muted); letter-spacing: 0; line-height: 1.6; margin-top: 4px; }
+  .ops { flex-wrap: wrap; }
+  .ops button { padding: 14px 0; font-size: 17px; flex: 1 1 28%; }
+  .ops.two button { flex-basis: 45%; }   /* 4、6 個按鈕時兩個一排 */
   .inv { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .trap-row { line-height: 1.5; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
   .trap-row button { flex: 0 0 auto; padding: 6px 10px; font-size: 13px; }
@@ -65,6 +79,7 @@
 
   <section class="card">
     <h2 id="puzzleTitle">第 1 題</h2>
+    <p id="puzzleIntro" class="hint"></p>
     <div class="cipher-wrap">
       <div id="cipher" class="cipher"></div>
       <button id="undoBtn" class="ghost corner" title="後悔：退回上一步">↶ 3</button>
@@ -76,11 +91,7 @@
     </div>
 
     <div id="opsArea">
-      <div class="row ops">
-        <button id="keyMinus" class="ghost">key −1</button>
-        <button id="keyPlus" class="ghost">key +1</button>
-        <button id="rotMinus" class="ghost">rotation −1</button>
-      </div>
+      <div id="knobs" class="row ops"></div>
       <div class="row"><input id="answerInput" type="text" placeholder="看出答案就直接輸入" autocapitalize="characters" autocomplete="off"></div>
       <div class="row"><button id="submitBtn">送出答案</button></div>
       <div class="row"><button id="oneClickBtn" class="ghost">一鍵解決</button></div>
@@ -141,23 +152,150 @@ const TEXTS = [
   "ALICE AND BOB MEET AT MIDNIGHT", "EVE HIDES BEHIND THE ROUTER", "MALLORY CHANGED THE MESSAGE", "TRUST NO EMAIL ATTACHMENT", "THE PASSWORD IS NOT PASSWORD",
   "IF IN DOUBT DO NOT CLICK", "SECURE BY DESIGN NOT BY LUCK", "SHRED PAPERS WITH PASSWORDS", "WATCH OUT FOR SHOULDER SURFING", "CONGRATULATIONS YOU MADE IT",
 ].map((t, i) => ({ t, i })).sort((a, b) => a.t.length - b.t.length || a.i - b.i).map(x => x.t);
-const PUZZLES = TEXTS.map((text, i) => {
-  const R = seeded(20261210 + i);
-  return { text, r: 1 + Math.floor(R() * (text.length - 1)), k: 1 + Math.floor(R() * 25) };
+
+// ===== 題型 =====
+// 每個題型：make(i, R) 產生題目參數；init 初始狀態；view 顯示；knobs 操作；steps 距離解答還差幾步（0 = 試出解答）；
+// check 作答；answer 破解後顯示；scramble 竄改發作時打亂。knob 的 cost 是倍數（0 = 免費，不記後悔、不算竄改次數）。
+const rotate = (s, r) => s.slice(r) + s.slice(0, r);
+const shiftChar = (c, k) => /[A-Z]/.test(c) ? String.fromCharCode((c.charCodeAt(0) - 65 + k) % 26 + 65) : c;
+const caesar = (s, k) => [...s].map(c => shiftChar(c, k)).join("");
+const kdist = k => Math.min(k, 26 - k);
+const letters = s => s.toUpperCase().replace(/[^A-Z]/g, "");
+const dots = s => [...s].map(c => c === " " ? '<span class="sp">·</span>' : esc(c)).join("");
+const rnd = (R, a, b) => a + Math.floor(R() * (b - a + 1));   // a..b 整數
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+const TYPES = {
+  caesar: {
+    name: "Caesar＋rotation", intro: "調整 key 與 rotation，讓密文變回英文。", placeholder: "看出明文就直接輸入",
+    make: (i, R) => { const text = TEXTS[i]; return { text, r: rnd(R, 1, text.length - 1), k: rnd(R, 1, 25) }; },
+    init: P => ({ r: P.r, k: P.k }),
+    view: (P, st) => dots(caesar(rotate(P.text, st.r), st.k)),
+    knobs: (P, st) => [
+      { label: "key −1", run: () => { st.k = (st.k + 25) % 26; } },
+      { label: "key +1", run: () => { st.k = (st.k + 1) % 26; } },
+      { label: "rotation −1", run: () => { st.r = (st.r - 1 + P.text.length) % P.text.length; } },
+    ],
+    steps: (P, st) => kdist(st.k) + st.r,
+    check: (P, a) => letters(a) === letters(P.text),
+    answer: P => P.text,
+    scramble: (P, st) => { st.r = rnd(Math.random, 1, P.text.length - 1); st.k = rnd(Math.random, 1, 25); },
+  },
+
+  vigenere: {
+    name: "Vigenère", intro: "同顏色的字母共用同一格位移。分別調整每一格，讓整句變回英文。", placeholder: "看出明文就直接輸入",
+    // 前半 2 格、後半 3 格
+    make: (i, R) => ({ text: TEXTS[i], key: Array.from({ length: i < 50 ? 2 : 3 }, () => rnd(R, 1, 25)) }),
+    init: P => ({ o: P.key.slice() }),
+    view: (P, st) => {
+      let li = 0;
+      return [...P.text].map(c => {
+        if (c === " ") return '<span class="sp">·</span>';
+        const j = li++ % st.o.length;
+        return `<span class="s${j}">${shiftChar(c, st.o[j])}</span>`;
+      }).join("");
+    },
+    knobs: (P, st) => st.o.flatMap((_, j) => [
+      { label: `<span class="s${j}">■</span> −1`, run: () => { st.o[j] = (st.o[j] + 25) % 26; } },
+      { label: `<span class="s${j}">■</span> +1`, run: () => { st.o[j] = (st.o[j] + 1) % 26; } },
+    ]),
+    steps: (P, st) => st.o.reduce((a, k) => a + kdist(k), 0),
+    check: (P, a) => letters(a) === letters(P.text),
+    answer: P => P.text,
+    scramble: (P, st) => { st.o = st.o.map(() => rnd(Math.random, 1, 25)); },
+  },
+
+  log: {
+    name: "Log 分析", intro: "伺服器被入侵了。看紀錄找出攻擊者的 IP；用篩選縮小範圍，篩到只剩攻擊者就算破解。", placeholder: "輸入攻擊者 IP",
+    FILTERS: [
+      { label: "只看 FAIL", ok: l => l.res === "FAIL" },
+      { label: "只看 admin", ok: l => l.user === "admin" },
+      { label: "只看 00–05 點", ok: l => l.time < 360 },
+      { label: "只看外部 IP", ok: l => !l.ip.startsWith("10.") },
+    ],
+    // 攻擊者：外部 IP、深夜、admin、連續 FAIL 後成功一次。其餘是各種只差一個條件的干擾，越後面雜訊越多
+    make: (i, R) => {
+      const ext = () => `${[45, 103, 185, 198, 203][rnd(R, 0, 4)]}.${rnd(R, 1, 254)}.${rnd(R, 1, 254)}.${rnd(R, 1, 254)}`;
+      const int = () => `10.0.${rnd(R, 0, 9)}.${rnd(R, 2, 254)}`;
+      const user = () => ["amy", "bob", "carol", "dave", "eric"][rnd(R, 0, 4)];
+      const t = (h0, h1) => rnd(R, h0, h1) * 60 + rnd(R, 0, 59);
+      const atk = ext(), logs = [], add = (time, ip, u, res) => logs.push({ time, ip, user: u, res });
+      for (let n = rnd(R, 3, 5); n > 0; n--) add(t(1, 3), atk, "admin", "FAIL");
+      add(Math.max(...logs.map(l => l.time)) + rnd(R, 2, 40), atk, "admin", "OK");   // 最後一次成功登入
+      const duty = int();     for (let n = 2; n > 0; n--) add(t(0, 5), duty, "admin", "OK");   // 深夜值班
+      const typo = int();     for (let n = 2; n > 0; n--) add(t(9, 18), typo, "admin", "FAIL"); // 白天打錯密碼
+      const scan = ext();     for (let n = 2; n > 0; n--) add(t(0, 5), scan, user(), "FAIL");  // 深夜猜一般帳號
+      const day = ext();      for (let n = 2; n > 0; n--) add(t(9, 18), day, "admin", "FAIL"); // 白天的外部嘗試
+      for (let n = 6 + Math.floor(i / 8); n > 0; n--) add(t(8, 22), R() < 0.2 ? ext() : int(), user(), R() < 0.15 ? "FAIL" : "OK");
+      return { atk, logs: logs.sort((a, b) => a.time - b.time) };
+    },
+    init: () => ({ f: [false, false, false, false] }),
+    rows: (P, st) => P.logs.filter(l => TYPES.log.FILTERS.every((F, j) => !st.f[j] || F.ok(l))),
+    view: (P, st) => {
+      const rows = TYPES.log.rows(P, st);
+      return rows.map(l => `<div class="${l.res === "FAIL" ? "fail" : ""}">${hhmm(l.time)}  ${l.ip.padEnd(15)} ${l.user.padEnd(5)} ${l.res}</div>`).join("") +
+        `<div class="count">${rows.length} 筆</div>`;
+    },
+    knobs: (P, st) => TYPES.log.FILTERS.map((F, j) => ({ label: (st.f[j] ? "✓ " : "") + F.label, run: () => { st.f[j] = !st.f[j]; } })),
+    // 最少還要切幾個篩選，畫面才會只剩攻擊者
+    steps: (P, st) => {
+      let best = Infinity;
+      for (let m = 0; m < 16; m++) {
+        const f = [0, 1, 2, 3].map(j => !!(m >> j & 1)), rows = TYPES.log.rows(P, { f });
+        if (!rows.length || rows.some(l => l.ip !== P.atk)) continue;
+        best = Math.min(best, f.filter((x, j) => x !== st.f[j]).length);
+      }
+      return best;
+    },
+    check: (P, a) => a.trim() === P.atk,
+    answer: P => `攻擊者 ${P.atk}`,
+    scramble: (P, st) => { st.f = st.f.map(() => false); },
+  },
+
+  timing: {
+    name: "Timing attack", intro: "系統逐位比對 PIN，前面猜對越多位，回應越慢。一位一位調，看回應時間猜出 PIN。", placeholder: "輸入 PIN",
+    make: (i, R) => ({ pin: Array.from({ length: 3 }, () => rnd(R, 0, 9)).join("") }),
+    init: P => ({ d: Array(P.pin.length).fill(0), pos: 0, last: null, hist: [] }),
+    view: (P, st) => `<div class="pin">${st.d.map((x, j) => `<span class="${j === st.pos ? "cur" : ""}">${x}</span>`).join("")}</div>
+      <div class="ms">${st.last == null ? "尚未登入" : `${st.last} ms`}</div>
+      <div class="hist">${st.hist.slice().reverse().join("<br>")}</div>`,
+    knobs: (P, st) => [
+      { label: "← 上一位", cost: 0, disabled: st.pos <= 0, run: () => { st.pos--; } },
+      { label: "+1 並登入", run: () => {
+        st.d[st.pos] = (st.d[st.pos] + 1) % 10;
+        const guess = st.d.join("");
+        let k = 0; while (k < P.pin.length && guess[k] === P.pin[k]) k++;
+        st.last = 120 + 45 * k + Math.floor(Math.random() * 12);
+        st.hist = [...st.hist, `${guess} → ${st.last} ms`].slice(-5);
+      } },
+      { label: "下一位 →", cost: 0, disabled: st.pos >= P.pin.length - 1, run: () => { st.pos++; } },
+    ],
+    steps: (P, st) => st.last == null && st.d.join("") === P.pin ? 1 : st.d.reduce((a, x, j) => a + (+P.pin[j] - x + 10) % 10, 0),
+    check: (P, a) => a.trim() === P.pin,
+    answer: P => `PIN ${P.pin}`,
+    scramble: (P, st) => { st.d = st.d.map(() => rnd(Math.random, 0, 9)); st.pos = 0; st.last = null; st.hist = []; },
+  },
+};
+// 四種輪流出：Caesar → Log → Vigenère → Timing；文字題的長度隨題號變長，Log 雜訊隨題號變多
+const ORDER = ["caesar", "log", "vigenere", "timing"];
+const PUZZLES = TEXTS.map((_, i) => {
+  const type = ORDER[i % ORDER.length];
+  return { type, ...TYPES[type].make(i, seeded(20261210 + i)) };
 });
+const TY = i => TYPES[PUZZLES[i].type];
 
 // ===== 狀態 =====
-const STORE_KEY = "dsg-b-v3";
+const STORE_KEY = "dsg-b-v4";
 const freshState = () => ({
   energy: GAME.B_START, maxN: 0, current: 0, log: [],
-  puzzles: PUZZLES.map(p => ({ r: p.r, k: p.k, solved: false, u: [] })),
+  puzzles: PUZZLES.map((P, i) => ({ st: TY(i).init(P), solved: false, u: [] })),
   used: [],        // 輸入過的工具碼
   tools: { 1: 0, 2: 0, 3: 0, 4: 0 },   // 備著的解危工具
   triggered: [],   // 已觸發的陷阱（TRAPS 索引）
   dos: false, malware: false,          // 持續中的陷阱（都持續到解除為止）
   tamperOn: false, tamperOps: 0,       // 竄改：作用中每 TAMPER_EVERY 次操作打亂一次目前這題
   ransom: false,                       // 勒索：解除前每進到新的一題都先鎖住
-  tampered: {},    // 被竄改的題目：題目索引 → 原本的 r、k
+  tampered: {},    // 被竄改的題目：題目索引 → 打亂前的狀態
   lock: null,      // 勒索：{ idx, until }
   // 結算用的紀錄
   startAt: null,     // 進入破解畫面（輸入隊伍後）的時間，用時從這裡開始算
@@ -175,11 +313,7 @@ let state = (() => {
 })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
-// ===== 密碼運算 =====
-const rotate = (s, r) => s.slice(r) + s.slice(0, r);
-const caesar = (s, k) => s.replace(/[A-Z]/g, c => String.fromCharCode((c.charCodeAt(0) - 65 + k) % 26 + 65));
-// 病毒只遮住一鍵解決的價格，不影響密文顯示
-const view = i => caesar(rotate(PUZZLES[i].text, state.puzzles[i].r), state.puzzles[i].k);
+// ===== 計價 =====
 // DoS 作用中，所有操作的代價乘上 DOS_MULT
 const mult = () => (state.dos ? GAME.DOS_MULT : 1);
 const stepCost = () => GAME.COST_STEP * mult();
@@ -188,8 +322,7 @@ const wrongCost = () => GAME.COST_WRONG * mult();
 const oneClickCost = i => steps(i) * GAME.ONE_CLICK_MULT * mult();
 // 付費解除：DoS 作用中，解除其他陷阱也要乘上倍數；解除 DoS 本身不加倍
 const fixCost = type => GAME.TRAP_FIX_PAY * (type === 1 ? 1 : mult());
-const steps = i => { const p = state.puzzles[i]; return Math.min(p.k, 26 - p.k) + p.r; };
-const normalize = s => s.toUpperCase().replace(/[^A-Z]/g, "");
+const steps = i => TY(i).steps(PUZZLES[i], state.puzzles[i].st);
 const solvedCount = () => state.puzzles.filter(p => p.solved).length;
 const frontier = () => { const i = state.puzzles.findIndex(p => !p.solved); return i < 0 ? PUZZLES.length : i; };
 const unlocked = j => j === 0 || state.puzzles[j - 1].solved;
@@ -210,20 +343,25 @@ function spend(cost) {
 const canAct = i => !state.settled && !state.puzzles[i].solved && !isLocked(i);
 
 // ===== 旋鈕與作答 =====
+const clone = o => JSON.parse(JSON.stringify(o));
 function pushUndo(i) {
   const p = state.puzzles[i];
-  p.u.push({ r: p.r, k: p.k });
+  p.u.push(clone(p.st));
   if (p.u.length > 50) p.u.shift();
 }
-function knob(fn) {
-  const i = state.current;
-  if (!canAct(i) || !spend(stepCost())) return render();
-  pushUndo(i);
-  fn(state.puzzles[i], PUZZLES[i].text.length);
+// 按下第 n 個操作；knobs 每次都依目前狀態重新產生，run 直接改 state 裡的 st
+function knob(n) {
+  const i = state.current, p = state.puzzles[i];
+  if (!canAct(i)) return;
+  const k = TY(i).knobs(PUZZLES[i], p.st)[n];
+  if (!k || k.disabled) return;
+  const free = k.cost === 0;
+  if (!free && !spend(stepCost())) return render();
+  if (!free) pushUndo(i);   // 免費操作不記，避免花次數退回免費的一步
+  k.run();
   setMsg($("puzzleMsg"), "");
-  const p = state.puzzles[i];
-  if (p.r === 0 && p.k === 0) { markSolved(i, "試出解答"); setMsg($("puzzleMsg"), "試出解答了！", "ok"); }
-  else tamperTick(i);
+  if (steps(i) === 0) { markSolved(i, "試出解答"); setMsg($("puzzleMsg"), "試出解答了！", "ok"); }
+  else if (!free) tamperTick(i);
   save(); render();
 }
 function undo() {
@@ -231,16 +369,16 @@ function undo() {
   if (!canAct(i) || !p.u.length) return;
   const cost = undoCost();
   if (!spend(cost)) return render();
-  Object.assign(p, p.u.pop());
+  p.st = p.u.pop();
   setMsg($("puzzleMsg"), `退回上一步，扣 ${cost} 次。`);
   tamperTick(i);
   save(); render();
 }
 function submit() {
   const i = state.current, text = $("answerInput").value;
-  if (!canAct(i) || !normalize(text)) return;
+  if (!canAct(i) || !text.trim()) return;
   if (state.energy < wrongCost()) return setMsg($("puzzleMsg"), `作答至少要有 ${wrongCost()} 次互動（答錯會扣）`, "bad");
-  if (normalize(text) === normalize(PUZZLES[i].text)) {
+  if (TY(i).check(PUZZLES[i], text)) {
     markSolved(i, "作答");
     setMsg($("puzzleMsg"), "答對了！沒有扣次數。", "ok");
     $("answerInput").value = "";
@@ -264,7 +402,7 @@ function oneClick() {
 }
 function markSolved(i, how) {
   const p = state.puzzles[i];
-  p.solved = true; p.r = 0; p.k = 0; p.u = [];
+  p.solved = true; p.u = [];
   state.lastSolveAt = Date.now();
   addLog(`第 ${i + 1} 題破解（${how}）`);
   checkTrap();
@@ -303,9 +441,9 @@ function tamperTick(i) {
   state.tamperOps = (state.tamperOps || 0) + 1;
   if (state.tamperOps < GAME.TAMPER_EVERY) return;
   state.tamperOps = 0;
-  const p = state.puzzles[i], len = PUZZLES[i].text.length;
-  state.tampered[i] = { r: p.r, k: p.k };
-  p.r = 1 + Math.floor(Math.random() * (len - 1)); p.k = 1 + Math.floor(Math.random() * 25); p.u = [];
+  const p = state.puzzles[i];
+  state.tampered[i] = clone(p.st);
+  TY(i).scramble(PUZZLES[i], p.st); p.u = [];
   addLog(`竄改：第 ${i + 1} 題被打亂`);
   alertText = `💥 竄改發作：第 ${i + 1} 題被打亂`;
 }
@@ -337,7 +475,7 @@ function resolveTrap(type) {
     state.tamperOn = false; state.tamperOps = 0;
     const idx = tamperedIdx();  // 還原目前這題
     if (idx !== undefined) {
-      Object.assign(state.puzzles[idx], state.tampered[idx]); state.puzzles[idx].u = [];
+      state.puzzles[idx].st = state.tampered[idx]; state.puzzles[idx].u = [];
       delete state.tampered[idx];
     }
   }
@@ -470,9 +608,11 @@ function render() {
     `<div class="mark ${t.at - 1 < frontier() ? "past" : ""}" style="left:${pos(t.at)}"></div>`).join("") +
     `<div class="cur" style="left:${pos(i + 1)}"></div>`;
 
-  $("puzzleTitle").textContent = `第 ${i + 1} 題` + (p.solved ? "（已破解）" : locked ? "（被勒索）" : "");
-  const shown = p.solved ? PUZZLES[i].text : view(i);
-  $("cipher").innerHTML = [...shown].map(c => c === " " ? '<span class="sp">·</span>' : c).join("");
+  const T = TY(i), P = PUZZLES[i];
+  $("puzzleTitle").textContent = `第 ${i + 1} 題・${T.name}` + (p.solved ? "（已破解）" : locked ? "（被勒索）" : "");
+  $("puzzleIntro").textContent = p.solved ? "" : T.intro;
+  $("cipher").className = "cipher" + (!p.solved && P.type === "log" ? " logs" : "");
+  $("cipher").innerHTML = p.solved ? (P.text ? dots(T.answer(P)) : esc(T.answer(P))) : T.view(P, p.st);
   $("cipher").classList.toggle("solved", p.solved);
   $("cipher").classList.toggle("locked", locked);
 
@@ -488,10 +628,14 @@ function render() {
   const cost = oneClickCost(i);
   $("oneClickBtn").textContent = state.malware ? "一鍵解決（價格被病毒遮住）" : `一鍵解決（花 ${cost} 次）`;
   $("oneClickBtn").disabled = !state.malware && state.energy < cost;
-  ["keyMinus", "keyPlus", "rotMinus"].forEach(id => { $(id).disabled = state.energy < stepCost(); });
-  $("keyMinus").textContent = `key −1${mult() > 1 ? `（${stepCost()}）` : ""}`;
-  $("keyPlus").textContent = `key +1${mult() > 1 ? `（${stepCost()}）` : ""}`;
-  $("rotMinus").textContent = `rotation −1${mult() > 1 ? `（${stepCost()}）` : ""}`;
+  // 操作按鈕依題型產生；DoS 時標出加倍後的代價
+  const ks = p.solved || locked ? [] : T.knobs(P, p.st);
+  $("knobs").classList.toggle("two", ks.length > 3);
+  $("knobs").innerHTML = ks.map((k, n) => {
+    const free = k.cost === 0;
+    return `<button class="ghost" data-k="${n}" ${k.disabled || (!free && state.energy < stepCost()) ? "disabled" : ""}>${k.label}${!free && mult() > 1 ? `（${stepCost()}）` : ""}</button>`;
+  }).join("");
+  $("answerInput").placeholder = T.placeholder;
   $("submitBtn").disabled = state.energy < wrongCost();
   $("undoBtn").textContent = `↶ ${undoCost()}`;
   $("undoBtn").title = `後悔：退回上一步（花 ${undoCost()} 次）`;
@@ -507,9 +651,7 @@ function render() {
 }
 
 // ===== 綁定 =====
-$("keyMinus").onclick = () => knob(p => { p.k = (p.k + 25) % 26; });
-$("keyPlus").onclick = () => knob(p => { p.k = (p.k + 1) % 26; });
-$("rotMinus").onclick = () => knob((p, len) => { p.r = (p.r - 1 + len) % len; });
+$("knobs").onclick = e => { const b = e.target.closest("button[data-k]"); if (b) knob(+b.dataset.k); };
 $("submitBtn").onclick = submit;
 $("answerInput").onkeydown = e => { if (e.key === "Enter") submit(); };
 $("oneClickBtn").onclick = oneClick;

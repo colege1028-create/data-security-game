@@ -21,7 +21,7 @@ const GAME = {
   // 陷阱種類：B 進到陷阱題時觸發，各組相同；效果都持續到解除為止
   TRAP_TYPES: {
     1: { name: "DoS", desc: "所有操作的代價變三倍", tool: 1 },
-    2: { name: "竄改", desc: "每 20 次操作，目前這題的 key、rotation 就被打亂一次", tool: 2 },
+    2: { name: "竄改", desc: "每 20 次操作，目前這題的進度就被打亂一次", tool: 2 },
     3: { name: "Ransomware", desc: "每進到新的一題都先被鎖 60 秒", tool: 3 },
     4: { name: "病毒", desc: "一鍵解決的價格被遮住", tool: 4 },
   },
