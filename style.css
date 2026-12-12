@@ -67,3 +67,5 @@ details summary { font-size: 13px; color: var(--muted); cursor: pointer; }
 .tut .tut-bg { font-size: 13px; color: #9a3412; }
 body.has-tut main { padding-bottom: 200px; }
 .tut-focus { outline: 3px solid #f97316; outline-offset: 2px; }
+/* 教學中只開放目前步驟的卡片 */
+body.tut-lock main > *:not(.tut-focus) { opacity: 0.35; pointer-events: none; }

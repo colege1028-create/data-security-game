@@ -169,13 +169,19 @@ $("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { st
 // 新手教學：答前三題拿點數 → 查情報 → 買工具 → 傳出去 → 買齊開場四個陷阱的工具
 const OPENING = GAME.TRAPS.map((_, k) => k).filter(k => GAME.TRAPS[k].at <= 5);   // 開場陷阱（第 2–5 題）
 const toolsTotal = () => Object.values(state.bought).reduce((a, b) => a + b, 0);
+const openingLeft = () => { const cov = covered(); return OPENING.filter(k => !cov.has(k)).length; };
+const unsent = () => !!state.lastTool && tut.flag("sent") !== state.lastTool;
 const tut = mountTutorial("C", [
-  { text: `答對前 ${GAME.C_OPENING.n} 題：開局每題 ${GAME.C_OPENING.points} 點。答錯會暫停 5 秒；教學中不會自動公開答案。`, done: () => state.correct >= GAME.C_OPENING.n, focus: ["quiz"] },
-  { text: `按「查下一個陷阱的種類」（${GAME.INTEL_COST} 點），看第 1 個陷阱是什麼。`, done: () => state.intelN >= 1, focus: ["intelBtn"] },
-  { text: "點清單上的陷阱按鈕，買它的工具。買過的會從清單消失。", done: () => toolsTotal() >= 1, focus: ["intelList"] },
-  { text: "按「複製工具代碼」，貼到隊伍群組。破譯師貼上後，陷阱正在作用就解除，還沒踩到就預先拆除；同時綁定你。", done: () => !!tut.flag("sent"), focus: ["sendCard"] },
-  { text: "開場第 2–5 題有四種陷阱。重複「查情報 → 點陷阱買工具 → 複製傳出去」，直到四個都備好工具並傳出最新的代碼。", done: () => { const cov = covered(); return OPENING.every(k => cov.has(k)) && tut.flag("sent") === state.lastTool; }, focus: ["intelBtn", "intelList"] },
-], `代碼包含買過的全部工具，只要傳最新一則。點數夠時可以買萬能防禦（${GAME.TOOLS[GAME.UNIVERSAL_TOOL].cost} 點）：一次解除所有作用中的陷阱，沒有的話拆除下一個陷阱。從現在起題目出現 30 秒後會自動公開答案，照樣給分。`);
+  { text: `答對 ${GAME.C_OPENING.n} 題，開局每題 ${GAME.C_OPENING.points} 點。答錯會暫停 5 秒。`, done: () => state.correct >= GAME.C_OPENING.n, focus: ["quiz"] },
+  { text: "按「查下一個陷阱的種類」。", done: () => state.intelN >= 1, focus: ["intelBtn"] },
+  { text: "點清單裡的陷阱，買它的工具。", done: () => toolsTotal() >= 1, focus: ["intelList"] },
+  { text: "按「複製工具代碼」，貼到隊伍群組給破譯師。", done: () => !!tut.flag("sent"), focus: ["sendCard"] },
+  { text: () => unsent() ? "按「複製工具代碼」，把最新的代碼貼到群組。"
+      : OPENING.some(k => k < state.intelN && !covered().has(k)) ? `點清單裡的陷阱買工具（開場還差 ${openingLeft()} 個）。`
+      : `再查一個陷阱，點它買工具（開場還差 ${openingLeft()} 個）。`,
+    done: () => openingLeft() === 0 && !unsent(),
+    focus: () => unsent() ? ["sendCard"] : ["intelBtn"] },
+], `代碼包含買過的全部工具，只要傳最新一則。萬能防禦（${GAME.TOOLS[GAME.UNIVERSAL_TOOL].cost} 點）能一次解除所有作用中的陷阱。從現在起題目出現 30 秒後會自動公開答案，照樣給分。`);
 const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); }, paused: tut.active });
 exposeTestHooks({ role: "C", outgoing: () => state.lastTool || null });
 Team.bind($("teamBtn"), render, "C");

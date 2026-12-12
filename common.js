@@ -276,39 +276,60 @@ function exposeTestHooks(hooks) {
 }
 
 // ===== 新手教學 =====
-// 疊在正式遊戲上：畫面底部固定一條步驟提示，做完一步自動換下一步；可以跳過。
-// steps：[{ text, done: () => bool, focus: ["元素 id"], bg: true }]
-//   bg：背景任務（例如等隊友的代碼），不擋住後面的步驟；全部完成（含背景任務）才算教學完成
+// 疊在正式遊戲上：畫面底部固定一條步驟提示，一次只交代一個動作，做完自動換下一步；可以跳過。
+// 教學中只有目前步驟的卡片能操作（橘框），其他卡片變淡、點不到。
+// steps：[{ text, focus: ["元素 id"], done: () => bool, next: true, urgent: true }]
+//   text、focus 可以是函式（依目前狀態變化）
+//   next：說明型步驟，按「下一步」才算完成
+//   urgent：插隊步驟（例如踩到陷阱），未完成時優先顯示，不算進步驟編號
 // 頁面每次 render 後呼叫 tut.update()；tut.flag(k, v) 記錄頁面狀態以外的動作（例如按過複製）
 function mountTutorial(role, steps, finalText) {
   const KEY = "dsg-tut-" + role;
   let st; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { st = {}; }
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+  const val = v => (typeof v === "function" ? v() : v);
+  const main = steps.filter(s => !s.urgent);
+  steps.forEach((s, n) => { if (s.next) s.done = () => !!api.flag("next" + n); });
+  let lastKey = "";
   const bar = document.createElement("div");
   bar.className = "tut";
   document.body.appendChild(bar);
   bar.onclick = e => {
     const a = e.target.closest("[data-tut]");
     if (!a) return;
-    if (a.dataset.tut === "skip" && !confirm("跳過新手教學？跳過後不會再出現。")) return;
-    st.end = a.dataset.tut === "skip" ? "skip" : "closed"; save(); api.update();
+    const t = a.dataset.tut;
+    if (t.startsWith("next")) return api.flag(t, true);
+    if (t === "skip" && !confirm("跳過新手教學？跳過後不會再出現。")) return;
+    st.end = t === "skip" ? "skip" : "closed"; save(); api.update();
   };
   const api = {
     active: () => !st.end,
     flag(k, v) { if (v === undefined) return (st.f || {})[k]; st.f = { ...(st.f || {}), [k]: v }; save(); api.update(); },
     update() {
       document.querySelectorAll(".tut-focus").forEach(e => e.classList.remove("tut-focus"));
+      document.body.classList.remove("tut-lock");
       if (st.end === "skip" || st.end === "closed") { bar.style.display = "none"; document.body.classList.remove("has-tut"); return; }
       bar.style.display = ""; document.body.classList.add("has-tut");
       if (!st.end) {
-        const left = steps.filter(s => !s.done());
-        if (!left.length) { st.end = "done"; save(); }
+        const urgent = steps.find(s => s.urgent && !s.done());
+        const k = main.findIndex(s => !s.done());
+        const cur = urgent || main[k];
+        if (!cur) { st.end = "done"; save(); }
         else {
-          const cur = left.find(s => !s.bg) || left[0];
-          const others = left.filter(s => s.bg && s !== cur);
-          (cur.focus || []).forEach(id => { const el = $(id); if (el) (el.closest(".card") || el).classList.add("tut-focus"); });
-          bar.innerHTML = `<div class="tut-head"><b>新手教學 ${steps.length - left.length + 1}/${steps.length}</b><span data-tut="skip">跳過教學</span></div>
-            <p>${cur.text}</p>${others.map(s => `<p class="tut-bg">同時：${s.text}</p>`).join("")}`;
+          const focus = val(cur.focus) || [];
+          const els = focus.map($).filter(Boolean).map(el => el.closest(".card") || el);
+          els.forEach(el => el.classList.add("tut-focus"));
+          // 換步驟時把橘框捲進畫面（不在畫面內才捲）
+          const key = steps.indexOf(cur) + ":" + focus.join(",");
+          if (key !== lastKey && els[0] && els[0].closest("main")) {
+            const r = els[0].getBoundingClientRect();
+            if (r.top < 60 || r.bottom > innerHeight - bar.offsetHeight) els[0].scrollIntoView({ block: "center", behavior: "smooth" });
+          }
+          lastKey = key;
+          if (focus.length) document.body.classList.add("tut-lock");
+          const n = steps.indexOf(cur);
+          bar.innerHTML = `<div class="tut-head"><b>${urgent ? "新手教學・處理陷阱" : `新手教學 ${k + 1}/${main.length}`}</b><span data-tut="skip">跳過教學</span></div>
+            <p>${val(cur.text)}</p>${cur.next ? `<div class="row"><button data-tut="next${n}">下一步</button></div>` : ""}`;
           return;
         }
       }

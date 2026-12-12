@@ -706,16 +706,20 @@ $("roleTitle").textContent = document.title = roleTitle("B");
 $("settleBtn").onclick = settle;
 $("resultCopy").onclick = () => copyText(state.settled.text, $("settleMsg"));
 exposeTestHooks({ role: "B", outgoing: () => (state.settled ? state.settled.text : null), receive: text => { $("redeemInput").value = text; alertText = ""; redeem(); return $("redeemMsg").textContent; } });
-// 新手教學：第 1 題 Caesar → 第 2 題 Log → 開場四個陷阱（第 2–5 題）都解除或預先拆除才算完成；收分析師的送分是背景任務
+// 新手教學：第 1 題 → 收分析師送分 → 第 2 題 → 開場四個陷阱（第 2–5 題）都解除或預先拆除才算完成；踩到陷阱時插隊教處理
 const OPENING = GAME.TRAPS.map((_, k) => k).filter(k => GAME.TRAPS[k].at <= 5);
 const openingHandled = () => OPENING.every(k => state.disarmed.includes(k) ||
   (state.triggered.includes(k) && !activeTraps().includes(GAME.TRAPS[k].type)));
 const tut = mountTutorial("B", [
-  { text: "右上角是互動次數，每個操作都要花。進度條上的紅線是有陷阱的題目。第 1 題 Caesar：按 key、rotation 讓英文出現（每按一次花 1 次），看出明文就輸入答案。", done: () => state.puzzles[0].solved, focus: ["puzzleCard"] },
-  { text: "分析師把送分代碼貼到群組後，整段複製，貼到最上面的收碼框按「輸入」：互動次數增加，並綁定分析師。", done: () => state.maxN >= 1, focus: ["redeemCard"], bg: true },
-  { text: "按「下一題」。第 2 題 Log 分析：切換篩選（每次 5 次）找出成功登入的攻擊者 IP。注意：第 2–5 題各有一種陷阱，踩到時上方會出現橘色提示，寫著效果和需要的道具，請在群組告訴工程師。", done: () => state.puzzles[1].solved, focus: ["puzzleCard", "alert"] },
-  { text: "工程師傳來代碼時，整段貼到收碼框：陷阱正在作用就解除，還沒踩到就預先拆除（進度條變綠色短線）；同時綁定工程師。把第 2–5 題的四個陷阱都處理掉，教學就完成。", done: openingHandled, focus: ["redeemCard", "alert"] },
-], "之後每題都能用「一鍵解決」直接過（花步數 × 5 倍的次數），卡住時很好用。第 41 題起每題都有陷阱。比賽結束時按「結算」，把結算碼傳給主持人。");
+  { text: "右上角是互動次數：每個操作都要花次數。", next: true, focus: ["energy"] },
+  { text: "進度條上的紅線是有陷阱的題目，第 2–5 題各有一種。", next: true, focus: ["progressCard"] },
+  { text: "第 1 題：按 key、rotation 讓英文出現，看出來就輸入答案。", done: () => state.puzzles[0].solved, focus: ["puzzleCard"] },
+  { text: "等分析師把送分代碼傳到群組，整段複製，貼到這裡按「輸入」。", done: () => state.maxN >= 1, focus: ["redeemCard"] },
+  { text: "按「下一題」。第 2 題：切換篩選，找出成功登入的攻擊者 IP。", done: () => state.puzzles[1].solved, focus: ["puzzleCard"] },
+  { text: "繼續往下解，直到第 2–5 題的陷阱都處理掉。", done: openingHandled, focus: ["puzzleCard"] },
+  { urgent: true, text: () => `踩到陷阱了！在群組告訴工程師需要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("、")}」，把工程師的代碼貼到這裡按「輸入」。`,
+    done: () => !activeTraps().length, focus: ["redeemCard", "alert"] },
+], "之後每題都能用「一鍵解決」直接過，卡住時很好用。第 41 題起每題都有陷阱。比賽結束時按「結算」，把結算碼傳給主持人。");
 Team.bind($("teamBtn"), render, "B");
 </script>
 </body>

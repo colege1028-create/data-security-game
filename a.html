@@ -57,11 +57,11 @@ $("copyBtn").onclick = () => { const m = message(); $("sendText").textContent = 
 $("resetBtn").onclick = () => { if (confirm("清除 A 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
 // 新手教學：答題 → 送分 → 再答兩題 → 再送一次（體驗累計）
 const tut = mountTutorial("A", [
-  { text: "答對第 1 題。答錯會暫停 5 秒，錯的選項不能再選；教學中不會自動公開答案，慢慢看。", done: () => state.n >= 1, focus: ["quiz"] },
-  { text: "按「複製送分代碼」，貼到隊伍群組。破譯師貼上後互動次數 +50，並綁定你。", done: () => (tut.flag("sent") || 0) >= 1, focus: ["sendCard"] },
-  { text: "再答對 2 題（累計 3 題）。", done: () => state.n >= 3, focus: ["quiz"] },
-  { text: "再複製一次貼到群組。代碼是累計的，只要傳最新一則，破譯師只會收到新增的部分。", done: () => (tut.flag("sent") || 0) >= 3, focus: ["sendCard"] },
-], "之後照樣答題，隨時複製最新的送分代碼傳給破譯師。從現在起題目出現 30 秒後會自動公開答案，照樣給分。");
+  { text: "選出正確答案。答錯會暫停 5 秒。", done: () => state.n >= 1, focus: ["quiz"] },
+  { text: "按「複製送分代碼」，貼到隊伍群組給破譯師。", done: () => (tut.flag("sent") || 0) >= 1, focus: ["sendCard"] },
+  { text: "按「下一題」，再答對 2 題。", done: () => state.n >= 3, focus: ["quiz"] },
+  { text: "再複製一次貼到群組。代碼是累計的，只要傳最新一則。", done: () => (tut.flag("sent") || 0) >= 3, focus: ["sendCard"] },
+], "之後照樣答題，隨時把最新的送分代碼傳給破譯師。從現在起題目出現 30 秒後會自動公開答案，照樣給分。");
 const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.n++; }, onChange: () => { save(); render(); }, paused: tut.active });
 exposeTestHooks({ role: "A", outgoing: () => (state.n ? message() : null) });
 Team.bind($("teamBtn"), render, "A");
