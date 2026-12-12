@@ -25,8 +25,7 @@
 <main>
   <section class="card">
     <h2>貼上結算代碼</h2>
-    <p class="hint">直接貼上整段 LINE 群組聊天紀錄即可，只抓有效的結算碼，其他內容都略過。同一隊貼了好幾次時，保留最晚結算的那一筆。</p>
-    <label class="hint"><input type="checkbox" id="useCutoff" checked> 只計算「<span id="cutoffMark"></span>」之前的結算碼（主持人在群組貼出截止線即可）</label>
+    <label class="hint"><input type="checkbox" id="useCutoff" checked> 只算「<span id="cutoffMark"></span>」之前</label>
     <textarea id="input" placeholder="直接貼上整段 LINE 群組紀錄"></textarea>
     <div class="row">
       <button id="addBtn">加入排名</button>
@@ -46,8 +45,7 @@
   </section>
 
   <section class="card">
-    <h2>最佳工程師：靠工具成功抵禦陷阱的次數最多</h2>
-    <p class="hint">工具送到時解除正在作用的陷阱，或先備著、陷阱一來就擋下，都算一次。</p>
+    <h2>最佳工程師：工具抵禦次數</h2>
     <div style="overflow-x:auto"><table id="cTable"></table></div>
   </section>
 </main>

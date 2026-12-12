@@ -2,9 +2,9 @@
 
 // 職位名稱：要改名只改這裡（頁面標題、訊息都會跟著變）
 const ROLES = {
-  A: { title: "資安分析師", short: "分析師", job: "答題，提供破譯所需的資源" },
-  B: { title: "密碼破譯師", short: "破譯師", job: "破解密文，處理陷阱，負責結算" },
-  C: { title: "防禦工程師", short: "工程師", job: "答題賺點數，查陷阱情報，準備解危工具" },
+  A: { title: "資安分析師", short: "分析師", job: "答題送分" },
+  B: { title: "密碼破譯師", short: "破譯師", job: "破解密文、結算" },
+  C: { title: "防禦工程師", short: "工程師", job: "答題、查陷阱、買工具" },
 };
 const roleTitle = k => `${k}・${ROLES[k].title}`;
 
@@ -30,10 +30,10 @@ const GAME = {
   // 解危工具：C 買，B 輸入。編號 1–4 對應同編號的陷阱種類；UNIVERSAL_TOOL 對任何陷阱都有效。當下有對應陷阱就立刻解除，沒有就預先拆除下一個同種陷阱。B 也可以付 TRAP_FIX_PAY 次直接解除
   TOOLS: {
     1: { name: "防火牆", cost: 2, desc: "解除 DoS" },
-    2: { name: "備份還原", cost: 2, desc: "解除竄改，並把目前這題還原到最近一次被打亂前" },
+    2: { name: "備份還原", cost: 2, desc: "解除竄改並還原這題" },
     3: { name: "解密工具", cost: 2, desc: "解除 Ransomware" },
     4: { name: "防毒軟體", cost: 2, desc: "清除病毒" },
-    5: { name: "萬能防禦", cost: 6, desc: "解除所有正在作用的陷阱；沒有的話預先拆除下一個陷阱（任何種類）" },
+    5: { name: "萬能防禦", cost: 6, desc: "對任何陷阱都有效" },
   },
   UNIVERSAL_TOOL: 5,
   // 陷阱位置（題號從 1 起算）與種類；寫死在遊戲裡，各組相同
@@ -108,7 +108,7 @@ const Team = {
     const input = box.querySelector("input"), msg = box.querySelector(".msg");
     const submit = () => {
       const t = this.normalize(input.value);
-      if (!this.valid(t)) { setMsg(msg, `格式不對：要是英文字母加 1–${this.MAX_NUM}，例如 A1。請重新輸入`, "bad"); input.select(); return; }
+      if (!this.valid(t)) { setMsg(msg, "格式不對，例如 A1", "bad"); input.select(); return; }
       this.set(role, t); box.remove(); onPick(t);
     };
     box.querySelector("button").onclick = submit;
@@ -142,14 +142,14 @@ function mountRegret(role) {
   box.style.cssText = "text-align:center;margin:40px 0 24px;font-size:12px;color:#b6bdcc";
   box.innerHTML = `<span class="open" style="text-decoration:underline;cursor:pointer">選錯代號或角色？</span>
     <div class="form" style="display:none;margin-top:10px;text-align:left" >
-      <p class="hint">回到入口重新輸入代號、選角色。這支手機在這個角色的進度會保留，但之後要從入口重新進入。確定的話請輸入「重選」。</p>
+      <p class="hint">輸入「重選」回入口（進度保留）。</p>
       <div class="row"><input type="text" placeholder="重選"><button class="ghost">確定</button></div>
       <div class="msg"></div>
     </div>`;
   const form = box.querySelector(".form"), input = box.querySelector("input"), msg = box.querySelector(".msg");
   box.querySelector(".open").onclick = () => { form.style.display = form.style.display ? "" : "none"; };
   box.querySelector("button").onclick = () => {
-    if (input.value.trim() !== "重選") return setMsg(msg, "請輸入「重選」兩個字", "bad");
+    if (input.value.trim() !== "重選") return setMsg(msg, "請輸入「重選」", "bad");
     Player.clear(); localStorage.removeItem(Team.key(role));
     location.href = "./index.html";
   };
@@ -163,18 +163,17 @@ function mountWipe() {
   const box = document.createElement("div");
   box.id = "wipe";
   box.style.cssText = "margin:240px 0 40px;padding:12px;border:1px dashed #fca5a5;border-radius:10px;text-align:center;font-size:12px;color:#dc2626";
-  box.innerHTML = `<div>⚠ 除非主持人要求，請勿點擊下面的按鈕</div>
-    <div style="color:#9aa1af;margin:4px 0 8px">會清除這支手機上所有遊戲紀錄（代號、角色、分數、破解進度），無法復原</div>
+  box.innerHTML = `<div style="margin-bottom:8px">⚠ 主持人要求才按：清除本機所有紀錄，無法復原</div>
     <span class="open" style="text-decoration:underline;cursor:pointer">清除所有遊戲紀錄</span>
     <div class="form" style="display:none;margin-top:10px;text-align:left">
-      <p class="hint">真的要清除的話，請輸入「清除全部」。</p>
+      <p class="hint">輸入「清除全部」</p>
       <div class="row"><input type="text" placeholder="清除全部"><button style="background:#dc2626">清除</button></div>
       <div class="msg"></div>
     </div>`;
   const form = box.querySelector(".form"), input = box.querySelector("input"), msg = box.querySelector(".msg");
   box.querySelector(".open").onclick = () => { form.style.display = form.style.display ? "" : "none"; };
   box.querySelector("button").onclick = () => {
-    if (input.value.trim() !== "清除全部") return setMsg(msg, "請輸入「清除全部」四個字", "bad");
+    if (input.value.trim() !== "清除全部") return setMsg(msg, "請輸入「清除全部」", "bad");
     Object.keys(localStorage).filter(k => k.startsWith("dsg-")).forEach(k => localStorage.removeItem(k));
     location.href = "./index.html";
   };
@@ -259,7 +258,7 @@ function mountQuiz(el, getState, { onCorrect, onChange, paused }) {
       b.classList.toggle("wrong", c.wrong.includes(i));
     });
     if (c.done === "correct") setMsg(statusEl, `答對！${q.e}`, "ok");
-    else if (c.done === "revealed") setMsg(statusEl, `時間到，公開答案：${q.o[0]}（照樣得分）。${q.e}`, "ok");
+    else if (c.done === "revealed") setMsg(statusEl, `時間到：${q.o[0]}（照樣得分）。${q.e}`, "ok");
     else if (lockLeft > 0) setMsg(statusEl, `答錯，暫停 ${lockLeft} 秒`, "bad");
     else setMsg(statusEl, "");  // 不顯示公開答案的倒數，避免分心
     nextBtn.style.display = c.done ? "" : "none";

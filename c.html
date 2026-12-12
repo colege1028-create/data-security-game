@@ -23,29 +23,28 @@
 </header>
 <main>
   <section class="card">
-    <h2>答題賺行動點（<span id="perCorrect"></span>，已答對 <span id="correctCount">0</span> 題）</h2>
+    <h2>答題賺行動點（已答對 <span id="correctCount">0</span>）</h2>
     <div id="quiz"></div>
   </section>
 
   <section class="card">
     <h2>情報：陷阱的順序</h2>
     <!-- 查詢按鈕固定在最上面，清單變長也不會移動 -->
-    <div class="row" style="margin-top:0"><button id="intelBtn" class="ghost">查下一個陷阱的種類</button></div>
+    <div class="row" style="margin-top:0"><button id="intelBtn" class="ghost">查下一個陷阱</button></div>
     <div id="intelMsg" class="msg"></div>
-    <p id="intelHint" class="hint" style="display:none">點一下陷阱就買它的工具。買過的專用工具（不含萬能防禦）會依序抵掉同種陷阱，抵掉的從清單消失，查情報也會跳過。位置要問破譯師（進度條上的紅線）。</p>
+    <p id="intelHint" class="hint" style="display:none">點陷阱就買工具。</p>
     <div id="intelList" class="chips"></div>
   </section>
 
   <section id="sendCard" class="card" style="display:none">
-    <h2>傳給破譯師（每次買完都包含目前買過的全部工具，傳最新的就好）</h2>
+    <h2>傳最新代碼給破譯師</h2>
     <div id="toolOut" class="codebox"></div>
     <div class="row"><button id="toolCopy">複製工具代碼</button></div>
     <div id="copyMsg" class="msg"></div>
   </section>
 
   <section class="card">
-    <h2>解危工具：買給自己的破譯師</h2>
-    <p class="hint">破譯師被陷阱困住時輸入就能解除；沒有被困住時輸入，會預先拆除下一個同種陷阱。</p>
+    <h2>解危工具</h2>
     <div id="toolList"></div>
     <div id="toolMsg" class="msg"></div>
   </section>
@@ -111,7 +110,7 @@ function buyIntel() {
   if (nextIntel() < 0 || !pay(GAME.INTEL_COST, $("intelMsg"))) return render();
   const k = nextIntel(); state.intelN = k + 1;
   const tt = GAME.TRAP_TYPES[GAME.TRAPS[k].type];
-  setMsg($("intelMsg"), `第 ${k + 1} 個陷阱是「${tt.name}」，對應工具：${GAME.TOOLS[tt.tool].name}`, "ok");
+  setMsg($("intelMsg"), `第 ${k + 1} 個：${tt.name} → ${GAME.TOOLS[tt.tool].name}`, "ok");
   save(); render();
 }
 
@@ -127,13 +126,12 @@ function buyTool(id, fromIntel) {
   state.bought[id] = (state.bought[id] || 0) + 1;
   state.lastTool = toolMessage();  // 最新的同步訊息（也給測試台用）
   addLog(`買了「${tool.name}」：${state.lastTool}`);
-  setMsg(msgEl, `買了「${tool.name}」，到下方複製代碼傳給${ROLES.B.short}`, "ok");
+  setMsg(msgEl, `買了「${tool.name}」，記得複製代碼`, "ok");
   save(); render();
 }
 
 function render() {
   $("ap").textContent = ap();
-  $("perCorrect").textContent = `前 ${GAME.C_OPENING.n} 題每題 ${GAME.C_OPENING.points} 點，之後每答對 ${GAME.C_CORRECT_PER_POINT} 題 1 點`;
   $("correctCount").textContent = state.correct;
 
   // 已被庫存抵掉的陷阱從清單消失；編號維持陷阱的順序
@@ -144,10 +142,10 @@ function render() {
   $("intelList").innerHTML = chips.map(({ t, k }) => {
     const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool];
     return `<button class="chip" data-k="${k}" ${ap() < tool.cost || holdBuy ? "disabled" : ""} title="買「${tool.name}」"><b>${k + 1}</b>${tt.name}<small>${tool.cost} 點</small></button>`;
-  }).join("") || `<span class="hint">${state.intelN ? "查到的陷阱都買好工具了。" : "還沒查到任何陷阱。"}</span>`;
+  }).join("") || `<span class="hint">${state.intelN ? "都買好了" : ""}</span>`;
   $("intelHint").style.display = state.intelN ? "" : "none";
   const allKnown = nextIntel(cov) < 0;
-  $("intelBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱的種類（${GAME.INTEL_COST} 點）`;
+  $("intelBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱（${GAME.INTEL_COST} 點）`;
   // 教學中查到開場的陷阱就先停，避免連點把點數花光
   $("intelBtn").disabled = allKnown || ap() < GAME.INTEL_COST || (tut.active() && state.intelN >= intelLimit());
 
@@ -177,13 +175,13 @@ const toolsTotal = () => Object.values(state.bought).reduce((a, b) => a + b, 0);
 const intelLimit = () => (tut.flag("sent") ? OPENING.length : 1);   // 教學中查詢的上限：第一輪 1 個，第二輪查滿開場
 const tut = mountTutorial("C", [
   { text: `答對 ${GAME.C_OPENING.n} 題，開局每題 ${GAME.C_OPENING.points} 點。`, done: () => state.correct >= GAME.C_OPENING.n, focus: ["quiz"] },
-  { text: "按「查下一個陷阱的種類」，查 1 個。", done: () => state.intelN >= 1, focus: ["intelBtn"] },
+  { text: "按「查下一個陷阱」，查 1 個。", done: () => state.intelN >= 1, focus: ["intelBtn"] },
   { text: "點清單裡的陷阱，買它的工具。", done: () => toolsTotal() >= 1, focus: ["intelList"] },
   { text: "按「複製工具代碼」，貼到群組給破譯師。", done: () => !!tut.flag("sent"), focus: ["sendCard"] },
-  { text: () => `再查 3 個，查完才能買（已查 ${Math.max(0, Math.min(state.intelN, OPENING.length) - 1)}/3）。`, done: () => state.intelN >= OPENING.length, focus: ["intelBtn"] },
-  { text: () => `3 個全部買下（還差 ${openingLeft()} 個），先不用傳。`, done: () => openingLeft() === 0, focus: ["intelList"] },
-  { text: "按「複製工具代碼」，一次傳出：一則代碼就包含剛買的 3 個工具。", done: () => openingLeft() === 0 && !unsent(), focus: ["sendCard"] },
-], `之後也可以先買好幾個，再一次傳出最新的代碼。破譯師會當面告訴你缺什麼。從現在起題目出現 30 秒後會自動公開答案，照樣給分。`);
+  { text: () => `再查 3 個（${Math.max(0, Math.min(state.intelN, OPENING.length) - 1)}/3）。`, done: () => state.intelN >= OPENING.length, focus: ["intelBtn"] },
+  { text: () => `把 3 個都買下（還差 ${openingLeft()}）。`, done: () => openingLeft() === 0, focus: ["intelList"] },
+  { text: "按「複製工具代碼」，一次傳出 3 個。", done: () => openingLeft() === 0 && !unsent(), focus: ["sendCard"] },
+], `破譯師缺什麼就買，傳最新代碼。題目 30 秒後自動公開，照樣給分。`);
 tut.onEnd = render;
 const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); }, paused: tut.active });
 exposeTestHooks({ role: "C", outgoing: () => state.lastTool || null });

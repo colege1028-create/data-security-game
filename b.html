@@ -35,7 +35,6 @@
   .ops { flex-wrap: wrap; }
   .ops button { padding: 14px 0; font-size: 17px; flex: 1 1 28%; }
   .ops.two button { flex-basis: 45%; }   /* 4、6 個按鈕時兩個一排 */
-  .inv { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .trap-row { line-height: 1.5; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
   .trap-row button { flex: 0 0 auto; padding: 6px 10px; font-size: 13px; }
   /* 竄改倒數：格子一格格填滿，滿了就發作 */
@@ -62,17 +61,16 @@
 <main>
 
   <section id="redeemCard" class="card">
-    <h2>收碼：貼上分析師的送分或工程師的解危工具</h2>
+    <h2>收碼：貼上隊友的代碼</h2>
     <textarea id="redeemInput" placeholder="整段訊息貼上即可"></textarea>
     <div class="row"><button id="redeemBtn">輸入</button></div>
     <div id="redeemMsg" class="msg"></div>
-    <div id="inv" class="inv"></div>
   </section>
 
   <section id="progressCard" class="card">
     <h2 id="progressLabel">進度</h2>
     <div class="progress"><div id="progressFill" class="fill"></div><div id="progressMarks"></div></div>
-    <p class="hint">紅色標記：那一題有陷阱；綠色短線：已被工具預先拆除</p>
+    <p class="hint">紅線＝陷阱，綠線＝已拆除</p>
   </section>
 
   <!-- 陷阱提示：放在進度條和題目之間 -->
@@ -103,7 +101,7 @@
 
   <section class="card">
     <h2>結算</h2>
-    <p class="hint">比賽結束時按下結算，產生結算碼交給主持人排名。結算後就不能再破題。</p>
+    <p class="hint">比賽結束才按。</p>
     <div id="members" class="hint"></div>
     <div id="summary" class="hint" style="margin-top:8px"></div>
     <div class="row"><button id="settleBtn">結算並產生代碼</button></div>
@@ -184,7 +182,7 @@ const TYPES = {
   },
 
   vigenere: {
-    name: "Vigenère", intro: "同顏色的字母共用同一格位移。分別調整每一格，讓整句變回英文。", placeholder: "看出明文就直接輸入",
+    name: "Vigenère", intro: "調整各色 ■，讓整句變回英文。", placeholder: "看出明文就直接輸入",
     // 前半 2 格、後半 3 格
     make: (i, R) => ({ text: TEXTS[i], key: Array.from({ length: i < 50 ? 2 : 3 }, () => rnd(R, 1, 25)) }),
     init: P => ({ o: P.key.slice() }),
@@ -207,7 +205,7 @@ const TYPES = {
   },
 
   log: {
-    name: "Log 分析", intro: "伺服器被入侵了。看紀錄找出攻擊者的 IP；用篩選縮小範圍，篩到只剩攻擊者就算破解。", placeholder: "輸入攻擊者 IP",
+    name: "Log 分析", intro: "用篩選找出攻擊者 IP，篩到只剩他就破解。", placeholder: "輸入攻擊者 IP",
     stepCost: () => GAME.LOG_STEP,
     FILTERS: [
       { label: "只看 FAIL", ok: l => l.res === "FAIL" },
@@ -255,7 +253,7 @@ const TYPES = {
   },
 
   timing: {
-    name: "Timing attack", intro: "系統逐位比對 PIN，前面猜對越多位，回應越慢。一位一位調，看回應時間猜出 PIN。", placeholder: "輸入 PIN",
+    name: "Timing attack", intro: "一位一位調，回應越慢＝猜對越多位。", placeholder: "輸入 PIN",
     make: (i, R) => ({ pin: Array.from({ length: 3 }, () => rnd(R, 0, 9)).join("") }),
     init: P => ({ d: Array(P.pin.length).fill(0), pos: 0, last: null, hist: [] }),
     view: (P, st) => `<div class="pin">${st.d.map((x, j) => `<span class="${j === st.pos ? "cur" : ""}">${x}</span>`).join("")}</div>
@@ -385,7 +383,7 @@ function undo() {
   const i = state.current, p = state.puzzles[i];
   if (!canAct(i) || !p.u.length) return;
   const cost = undoCost();
-  if (tutTight(cost, TY(i).steps(PUZZLES[i], p.u[p.u.length - 1]))) return setMsg($("puzzleMsg"), "教學保護：次數不夠，先不要後悔。", "bad");
+  if (tutTight(cost, TY(i).steps(PUZZLES[i], p.u[p.u.length - 1]))) return setMsg($("puzzleMsg"), "教學保護：次數不夠，先別後悔。", "bad");
   if (!spend(cost)) return render();
   p.st = p.u.pop();
   setMsg($("puzzleMsg"), `退回上一步，扣 ${cost} 次。`);
@@ -397,10 +395,10 @@ function submit() {
   if (!canAct(i) || !text.trim()) return;
   // 教學中次數吃緊時，答錯不扣（避免把解這題需要的次數扣光）
   const tight = tut.active() && state.energy - wrongCost() < steps(i) * stepCost();
-  if (!tight && state.energy < wrongCost()) return setMsg($("puzzleMsg"), `作答至少要有 ${wrongCost()} 次互動（答錯會扣）`, "bad");
+  if (!tight && state.energy < wrongCost()) return setMsg($("puzzleMsg"), `至少要 ${wrongCost()} 次才能作答`, "bad");
   if (TY(i).check(PUZZLES[i], text)) {
     markSolved(i, "作答");
-    setMsg($("puzzleMsg"), "答對了！沒有扣次數。", "ok");
+    setMsg($("puzzleMsg"), "答對了！", "ok");
     $("answerInput").value = "";
   } else if (tight) {
     setMsg($("puzzleMsg"), "答錯了（教學中這次不扣）。", "bad");
@@ -548,8 +546,8 @@ function redeem() {
   if (r.kind === "score") {
     // 綁定分析師：收到第一位分析師的送分後就鎖定，其他人的送分一律拒收
     const boundA = (state.members || {}).A;
-    if (boundA && r.who !== boundA) return setMsg($("redeemMsg"), `這是 ${r.who} 的送分；你的${ROLES.A.short}已綁定為 ${boundA}，不能收`, "bad");
-    if (r.n <= state.maxN) return setMsg($("redeemMsg"), `已經收過了（${ROLES.A.short}累計 ${r.n} 題，你已收到 ${state.maxN} 題）`, "bad");
+    if (boundA && r.who !== boundA) return setMsg($("redeemMsg"), `這不是 ${boundA} 的代碼，不能收`, "bad");
+    if (r.n <= state.maxN) return setMsg($("redeemMsg"), "已經收過了", "bad");
     const gain = (r.n - state.maxN) * GAME.B_PER_CORRECT;
     state.energy += gain; state.maxN = r.n;
     state.members = { ...(state.members || {}), A: r.who };  // 第一次收到時綁定（送分碼一定帶分析師代號）
@@ -558,7 +556,7 @@ function redeem() {
   } else if (r.kind === "tools") {
     // 綁定工程師：收到第一位工程師的工具後就鎖定，其他人的工具碼一律拒收
     const boundC = (state.members || {}).C, cWho = Team.name(r.team);
-    if (boundC && cWho !== boundC) return setMsg($("redeemMsg"), `這是 ${cWho} 的工具；你的${ROLES.C.short}已綁定為 ${boundC}，不能收`, "bad");
+    if (boundC && cWho !== boundC) return setMsg($("redeemMsg"), `這不是 ${boundC} 的代碼，不能收`, "bad");
     // 每種工具只套用比已收到的累計數多出來的部分；舊的工具碼不會重複生效
     const got = state.toolsGot, texts = [];
     r.counts.forEach((c, j) => {
@@ -567,7 +565,7 @@ function redeem() {
       for (let n = got[id] || 0; n < c; n++) texts.push(useTool(id));
       got[id] = Math.max(got[id] || 0, c);
     });
-    if (!texts.length) return setMsg($("redeemMsg"), "沒有新的工具（這則已經收過了）", "bad");
+    if (!texts.length) return setMsg($("redeemMsg"), "已經收過了", "bad");
     state.members = { ...(state.members || {}), C: Team.name(r.team) };  // 第一次收到時綁定（工具碼帶工程師代號）
     setMsg($("redeemMsg"), texts.join("；"), "ok");
   } else {
@@ -607,7 +605,7 @@ function settle() {
 }
 function renderSettle() {
   const r = resultData();
-  $("summary").innerHTML = `破解 <b>${r.solved}</b> 題｜最後破解於 <b>${fmtTime(r.lastSolveSec)}</b>｜剩餘 ${r.energy} 次｜分析師答對 ${r.aCorrect} 題｜用了 ${r.toolsUsed} 個工具｜踩到 ${r.trapsHit} 個陷阱｜付費解除 ${r.fixesPaid} 次｜工具抵禦 ${r.toolDefenses} 次`;
+  $("summary").innerHTML = `破解 <b>${r.solved}</b> 題｜剩餘 ${r.energy} 次｜工具抵禦 ${r.toolDefenses} 次`;
   $("settleBtn").style.display = state.settled ? "none" : "";
   $("resultOut").style.display = $("resultCopy").style.display = state.settled ? "" : "none";
   if (state.settled) $("resultOut").textContent = state.settled.text;
@@ -644,12 +642,10 @@ function render() {
   $("alert").style.display = rows.length ? "" : "none";
   $("alert").innerHTML = rows.join("");
 
-  const dis = state.disarmed.length;
-  $("inv").textContent = dis ? `已預先拆除 ${dis} 個陷阱` : "";
 
   // 進度條：綠色是已破解，藍線是目前這題，紅線是有陷阱的題目（不顯示種類），短綠線是已預先拆除的陷阱
   const N = PUZZLES.length, pos = n => `${((n - 0.5) / N) * 100}%`, done = solvedCount();
-  $("progressLabel").textContent = `進度：第 ${i + 1} 題／共 ${N} 題（已破解 ${done}）`;
+  $("progressLabel").textContent = `進度：第 ${i + 1}／${N} 題`;
   $("progressFill").style.width = `${(done / N) * 100}%`;
   $("progressMarks").innerHTML = GAME.TRAPS.map((t, k) =>
     `<div class="mark ${state.disarmed.includes(k) ? "off" : t.at - 1 < frontier() ? "past" : ""}" style="left:${pos(t.at)}"></div>`).join("") +
@@ -666,7 +662,7 @@ function render() {
   $("lockArea").style.display = locked ? "" : "none";
   if (locked) {
     const sec = Math.ceil((state.lock.until - Date.now()) / 1000);
-    $("lockText").textContent = `被 Ransomware 鎖住：等 ${sec} 秒，或跟${ROLES.C.short}要「${GAME.TOOLS[3].name}」。`;
+    $("lockText").textContent = `等 ${sec} 秒`;
   }
   $("opsArea").style.display = p.solved || locked ? "none" : "";
   $("nextBtn").style.display = p.solved && i < PUZZLES.length - 1 ? "" : "none";
@@ -726,18 +722,18 @@ const openingHandled = () => OPENING.every(k => state.disarmed.includes(k) ||
   (state.triggered.includes(k) && !activeTraps().includes(GAME.TRAPS[k].type)));
 const p0 = () => state.puzzles[0];
 const tut = mountTutorial("B", [
-  { text: "等分析師把送分代碼傳到群組，整段複製貼到這裡，按「輸入」。", done: () => state.maxN >= 1, focus: ["redeemCard"] },
-  { text: `右上角是互動次數，每個操作都要花。分析師每答對一題給你 ${GAME.B_PER_CORRECT} 次。`, next: true, focus: ["energy"] },
+  { text: "貼上分析師的送分代碼，按「輸入」。", done: () => state.maxN >= 1, focus: ["redeemCard"] },
+  { text: "右上角是互動次數，每個操作都要花。", next: true, focus: ["energy"] },
   { text: "紅線是有陷阱的題目，第 2–5 題各有一種。", next: true, focus: ["progressCard"] },
   { text: () => `看「一鍵解決」的價格：越接近答案越便宜。現在 ${oneClickCost(0)} 次 ＝ 還差 ${steps(0)} 步 × ${GAME.ONE_CLICK_MULT}。`, next: true, focus: ["puzzleCard"] },
-  { text: () => `第 1 題：按 key、rotation 讓價格變小（還差 ${steps(0)} 步），看出整句就輸入答案。`, done: () => p0().solved, focus: ["puzzleCard"] },
-  { text: "按「下一題」。第 2 題：切換篩選，找出成功登入的攻擊者 IP。", done: () => state.puzzles[1].solved, focus: ["puzzleCard"] },
+  { text: () => `按 key、rotation 讓價格變小（還差 ${steps(0)} 步），看出整句就輸入。`, done: () => p0().solved, focus: ["puzzleCard"] },
+  { text: "按「下一題」，用篩選找出攻擊者 IP。", done: () => state.puzzles[1].solved, focus: ["puzzleCard"] },
   { text: "繼續往下解，直到第 2–5 題的陷阱都處理掉。", done: openingHandled, focus: ["puzzleCard"] },
-  { urgent: true, title: "處理陷阱", text: () => `踩到陷阱！當面跟工程師說要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，再把他傳到群組的代碼貼到這裡。`,
+  { urgent: true, title: "處理陷阱", text: () => `跟工程師要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，貼上他的代碼。`,
     done: () => !activeTraps().length, focus: ["redeemCard", "alert"] },
-  { urgent: true, title: "次數不夠", text: "次數不夠走下一步了。請分析師再傳最新的送分代碼，貼到這裡。",
+  { urgent: true, title: "次數不夠", text: "次數不夠：貼上分析師最新的送分代碼。",
     done: () => state.maxN < 1 || state.puzzles[state.current].solved || isLocked(state.current) || state.energy >= stepCost(), focus: ["redeemCard"] },
-], "卡住時可以用「一鍵解決」直接過。第 40 題起陷阱變密。比賽結束時按「結算」，把結算碼傳給主持人。");
+], "卡住就用「一鍵解決」。比賽結束按「結算」。");
 Team.bind($("teamBtn"), render, "B");
 </script>
 </body>
