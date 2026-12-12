@@ -10,6 +10,7 @@
   .progress .fill { height: 100%; background: var(--ok); border-radius: 6px; }
   .progress .mark { position: absolute; top: -4px; width: 3px; height: 20px; background: var(--bad); border-radius: 2px; transform: translateX(-50%); }
   .progress .mark.past { opacity: 0.25; }
+  .progress .mark.off { background: var(--ok); height: 10px; top: 1px; }   /* 已預先拆除的陷阱 */
   .progress .cur { position: absolute; top: -6px; width: 4px; height: 24px; background: var(--main); border-radius: 2px; transform: translateX(-50%); }
   .cipher-wrap { position: relative; }
   .corner { position: absolute; top: 6px; right: 6px; padding: 3px 8px; font-size: 12px; border-radius: 8px; }
@@ -71,7 +72,7 @@
   <section class="card">
     <h2 id="progressLabel">進度</h2>
     <div class="progress"><div id="progressFill" class="fill"></div><div id="progressMarks"></div></div>
-    <p class="hint">紅色標記：那一題有陷阱</p>
+    <p class="hint">紅色標記：那一題有陷阱；綠色短線：已被工具預先拆除</p>
   </section>
 
   <!-- 陷阱提示：放在進度條和題目之間 -->
@@ -291,12 +292,12 @@ const PUZZLES = TEXTS.map((_, i) => {
 const TY = i => TYPES[PUZZLES[i].type];
 
 // ===== 狀態 =====
-const STORE_KEY = "dsg-b-v6";
+const STORE_KEY = "dsg-b-v7";
 const freshState = () => ({
   energy: GAME.B_START, maxN: 0, current: 0, log: [],
   puzzles: PUZZLES.map((P, i) => ({ st: TY(i).init(P), solved: false, u: [] })),
   toolsGot: {},    // 已收到的工具累計數（工具編號 → 數量）；工具碼帶累計值，只套用多出來的部分
-  tools: Object.fromEntries(Object.keys(GAME.TOOLS).map(id => [id, 0])),   // 備著的解危工具
+  disarmed: [],    // 被工具預先拆除的陷阱（TRAPS 索引）；拆除後不會觸發
   triggered: [],   // 已觸發的陷阱（TRAPS 索引）
   dos: false, malware: false,          // 持續中的陷阱（都持續到解除為止）
   tamperOn: false, tamperOps: 0,       // 竄改：作用中每 TAMPER_EVERY 次操作打亂一次目前這題
@@ -417,23 +418,17 @@ function markSolved(i, how) {
 }
 
 // ===== 陷阱 =====
-// 進到陷阱題（成為下一個要破的題目）時觸發；有備著的工具就自動擋下
+// 進到陷阱題（成為下一個要破的題目）時觸發；已被預先拆除的不觸發
 function checkTrap() {
   const f = frontier();
   GAME.TRAPS.forEach((t, k) => {
-    if (t.at - 1 !== f || state.triggered.includes(k)) return;
+    if (t.at - 1 !== f || state.triggered.includes(k) || state.disarmed.includes(k)) return;
     state.triggered.push(k);
     const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool];
     let text;
     if (activeTraps().includes(t.type)) {
       // 同種陷阱不疊加，也不消耗備著的工具
       text = `第 ${t.at} 題的陷阱「${tt.name}」已在作用中，效果不疊加`;
-    } else if (state.tools[tt.tool] > 0 || state.tools[GAME.UNIVERSAL_TOOL] > 0) {
-      // 先用專用工具，沒有才用萬能防禦
-      const use = state.tools[tt.tool] > 0 ? tt.tool : GAME.UNIVERSAL_TOOL;
-      state.tools[use]--;
-      state.toolDefenses = (state.toolDefenses || 0) + 1;
-      text = `第 ${t.at} 題的陷阱「${tt.name}」被備著的${GAME.TOOLS[use].name}擋下`;
     } else {
       text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請${ROLES.C.short}買「${tool.name}」或「${GAME.TOOLS[GAME.UNIVERSAL_TOOL].name}」，或付次數解除`;
       if (t.type === 1) state.dos = true;
@@ -504,14 +499,24 @@ function payFix(type) {
   addLog(`付 ${cost} 次解除「${GAME.TRAP_TYPES[type].name}」`);
   save(); render();
 }
-// 輸入工具：有對應的陷阱正在作用就解除，否則備著
+// 還沒觸發、也還沒拆除的陷阱中，離目前最近的一個（type 省略 = 任何種類）
+const nextTrap = type => GAME.TRAPS.findIndex((t, k) =>
+  !state.triggered.includes(k) && !state.disarmed.includes(k) && (type === undefined || t.type === type));
+// 輸入工具：有對應的陷阱正在作用就解除；沒有就預先拆除下一個同種陷阱（進度條上的紅線變綠，之後不會觸發）
+// 萬能防禦：一次解除所有作用中的陷阱；沒有作用中的就拆除下一個任何種類的陷阱。解除或拆除幾個就算幾次抵禦
 function useTool(id, who) {
-  const tool = GAME.TOOLS[id];
-  // 萬能防禦一次解除所有作用中的陷阱，解除幾個算幾次抵禦；專用工具只解除同編號的陷阱
-  const fixedN = +id === GAME.UNIVERSAL_TOOL ? activeTraps().filter(type => resolveTrap(type)).length : (resolveTrap(+id) ? 1 : 0);
-  state.toolDefenses = (state.toolDefenses || 0) + fixedN;
-  if (!fixedN) state.tools[id] = (state.tools[id] || 0) + 1;
-  const text = fixedN ? `${tool.name}：解除 ${fixedN} 個陷阱` : `${tool.name}已備著，遇到${+id === GAME.UNIVERSAL_TOOL ? "任何" : "對應"}陷阱會自動擋下`;
+  const tool = GAME.TOOLS[id], universal = +id === GAME.UNIVERSAL_TOOL;
+  let n = universal ? activeTraps().filter(type => resolveTrap(type)).length : (resolveTrap(+id) ? 1 : 0), text;
+  if (n) text = `${tool.name}：解除 ${n} 個陷阱`;
+  else {
+    const k = nextTrap(universal ? undefined : +id);
+    if (k < 0) text = `${tool.name}：已經沒有可以拆除的陷阱`;
+    else {
+      state.disarmed.push(k); n = 1;
+      text = `${tool.name}：預先拆除第 ${GAME.TRAPS[k].at} 題的陷阱「${GAME.TRAP_TYPES[GAME.TRAPS[k].type].name}」`;
+    }
+  }
+  state.toolDefenses = (state.toolDefenses || 0) + n;
   addLog(text);
   return text;
 }
@@ -623,15 +628,15 @@ function render() {
   $("alert").style.display = rows.length ? "" : "none";
   $("alert").innerHTML = rows.join("");
 
-  const inv = Object.entries(state.tools).filter(([, n]) => n).map(([id, n]) => `${GAME.TOOLS[id].name} ×${n}`);
-  $("inv").textContent = inv.length ? "備著的工具：" + inv.join("　") : "";
+  const dis = state.disarmed.length;
+  $("inv").textContent = dis ? `已預先拆除 ${dis} 個陷阱` : "";
 
-  // 進度條：綠色是已破解，藍線是目前這題，紅線是有陷阱的題目（不顯示種類）
+  // 進度條：綠色是已破解，藍線是目前這題，紅線是有陷阱的題目（不顯示種類），短綠線是已預先拆除的陷阱
   const N = PUZZLES.length, pos = n => `${((n - 0.5) / N) * 100}%`, done = solvedCount();
   $("progressLabel").textContent = `進度：第 ${i + 1} 題／共 ${N} 題（已破解 ${done}）`;
   $("progressFill").style.width = `${(done / N) * 100}%`;
-  $("progressMarks").innerHTML = GAME.TRAPS.map(t =>
-    `<div class="mark ${t.at - 1 < frontier() ? "past" : ""}" style="left:${pos(t.at)}"></div>`).join("") +
+  $("progressMarks").innerHTML = GAME.TRAPS.map((t, k) =>
+    `<div class="mark ${state.disarmed.includes(k) ? "off" : t.at - 1 < frontier() ? "past" : ""}" style="left:${pos(t.at)}"></div>`).join("") +
     `<div class="cur" style="left:${pos(i + 1)}"></div>`;
 
   const T = TY(i), P = PUZZLES[i];
