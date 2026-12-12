@@ -21,7 +21,7 @@
     <h2>送分給破譯師</h2>
     <p class="hint">代碼記的是「累計答對幾題」。可以答好幾題再送一次，B 貼最新的代碼就會補齊。</p>
     <div id="sendText" class="codebox">還沒有答對的題目</div>
-    <div class="row"><button id="copyBtn">複製送分訊息</button></div>
+    <div class="row"><button id="copyBtn">複製送分代碼</button></div>
     <div id="copyMsg" class="msg"></div>
   </section>
 
@@ -42,7 +42,8 @@ const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, n: 0 });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
-const message = () => `${Team.get("A")} 送分（累計 ${state.n} 題）→ ${Codec.encodeScore(state.n, Team.get("A"))}`;
+// 只輸出代碼本身，不加說明文字
+const message = () => Codec.encodeScore(state.n, Team.get("A"));
 $("roleTitle").textContent = document.title = roleTitle("A");
 
 function render() {

@@ -107,7 +107,7 @@
     <div id="summary" class="hint" style="margin-top:8px"></div>
     <div class="row"><button id="settleBtn">結算並產生代碼</button></div>
     <div id="resultOut" class="codebox" style="display:none"></div>
-    <div class="row"><button id="resultCopy" class="ghost" style="display:none">複製結算訊息</button></div>
+    <div class="row"><button id="resultCopy" class="ghost" style="display:none">複製結算代碼</button></div>
     <div id="settleMsg" class="msg"></div>
   </section>
 
@@ -568,7 +568,7 @@ function settle() {
   if (!confirm("結算後就不能再破題、收碼。確定要結算嗎？")) return;
   state.settled = { at: Date.now() };
   const r = resultData();
-  state.settled.text = `${Team.label(teamCodes())} 結算（破解 ${r.solved} 題，用時 ${fmtTime(r.lastSolveSec)}）→ ${Codec.encodeResult(r)}`;
+  state.settled.text = Codec.encodeResult(r);   // 只輸出代碼本身
   addLog("已結算");
   save(); render();
 }
