@@ -428,16 +428,16 @@ function checkTrap() {
     let text;
     if (activeTraps().includes(t.type)) {
       // 同種陷阱不疊加，也不消耗備著的工具
-      text = `第 ${t.at} 題的陷阱「${tt.name}」已在作用中，效果不疊加`;
+      text = `第 ${t.at} 題的「${tt.name}」已在作用中，不疊加`;
+      alertText = "💥 " + text;
     } else {
-      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請${ROLES.C.short}買「${tool.name}」或「${GAME.TOOLS[GAME.UNIVERSAL_TOOL].name}」，或付次數解除`;
+      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}`;
       if (t.type === 1) state.dos = true;
       if (t.type === 2) { state.tamperOn = true; state.tamperOps = 0; }
       if (t.type === 3) state.ransom = true;
       if (t.type === 4) state.malware = true;
     }
     addLog(text);
-    alertText = "💥 " + text;
   });
   applyPersistent(f);
 }
@@ -623,10 +623,10 @@ function render() {
     if (type === 2) {
       const used = state.tamperOps || 0, left = GAME.TAMPER_EVERY - used;
       extra = `<div class="meter ${left <= 5 ? "danger" : ""}">${Array.from({ length: GAME.TAMPER_EVERY }, (_, n) => `<i class="${n < used ? "on" : ""}"></i>`).join("")}</div>
-        <small>格子填滿就打亂題目：還剩 <b>${left}</b> 次操作</small><br>`;
+        <small>還剩 <b>${left}</b> 次操作</small>`;
     }
-    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra ? "<br>" + extra : "<br>"}需要道具：<b>${GAME.TOOLS[t.tool].name}</b>或<b>${GAME.TOOLS[GAME.UNIVERSAL_TOOL].name}</b>（請${ROLES.C.title}購買）</span>
-      <button class="ghost" data-fix="${type}" ${state.energy < fixCost(type) ? "disabled" : ""}>付 ${fixCost(type)} 次解除</button></div>`);
+    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra ? "<br>" + extra : ""}<br>→ 跟${ROLES.C.short}要「<b>${GAME.TOOLS[t.tool].name}</b>」</span>
+      <button class="ghost" data-fix="${type}" ${state.energy < fixCost(type) ? "disabled" : ""}>付 ${fixCost(type)} 次</button></div>`);
   });
   $("alert").style.display = rows.length ? "" : "none";
   $("alert").innerHTML = rows.join("");
@@ -653,7 +653,7 @@ function render() {
   $("lockArea").style.display = locked ? "" : "none";
   if (locked) {
     const sec = Math.ceil((state.lock.until - Date.now()) / 1000);
-    $("lockText").textContent = `這題被 Ransomware 鎖住了：等 ${sec} 秒。解除前每一題都會先被鎖 ${GAME.RANSOM_SECONDS} 秒；請${ROLES.C.short}買解密工具，或在上方付 ${fixCost(3)} 次解除。`;
+    $("lockText").textContent = `被 Ransomware 鎖住：等 ${sec} 秒，或跟${ROLES.C.short}要「${GAME.TOOLS[3].name}」。`;
   }
   $("opsArea").style.display = p.solved || locked ? "none" : "";
   $("nextBtn").style.display = p.solved && i < PUZZLES.length - 1 ? "" : "none";
@@ -706,20 +706,23 @@ $("roleTitle").textContent = document.title = roleTitle("B");
 $("settleBtn").onclick = settle;
 $("resultCopy").onclick = () => copyText(state.settled.text, $("settleMsg"));
 exposeTestHooks({ role: "B", outgoing: () => (state.settled ? state.settled.text : null), receive: text => { $("redeemInput").value = text; alertText = ""; redeem(); return $("redeemMsg").textContent; } });
-// 新手教學：第 1 題 → 收分析師送分 → 第 2 題 → 開場四個陷阱（第 2–5 題）都解除或預先拆除才算完成；踩到陷阱時插隊教處理
+// 新手教學：先等分析師報到（第一次送分）才開始 → 介紹 → 第 1 題（先教 key 再教 rotation）→ 第 2 題
+//   → 開場四個陷阱（第 2–5 題）都解除或預先拆除才算完成；踩到陷阱時插隊教處理
 const OPENING = GAME.TRAPS.map((_, k) => k).filter(k => GAME.TRAPS[k].at <= 5);
 const openingHandled = () => OPENING.every(k => state.disarmed.includes(k) ||
   (state.triggered.includes(k) && !activeTraps().includes(GAME.TRAPS[k].type)));
+const p0 = () => state.puzzles[0];
 const tut = mountTutorial("B", [
-  { text: "右上角是互動次數：每個操作都要花次數。", next: true, focus: ["energy"] },
-  { text: "進度條上的紅線是有陷阱的題目，第 2–5 題各有一種。", next: true, focus: ["progressCard"] },
-  { text: "第 1 題：按 key、rotation 讓英文出現，看出來就輸入答案。", done: () => state.puzzles[0].solved, focus: ["puzzleCard"] },
-  { text: "等分析師把送分代碼傳到群組，整段複製，貼到這裡按「輸入」。", done: () => state.maxN >= 1, focus: ["redeemCard"] },
+  { text: "等分析師在群組傳送分代碼，整段複製貼到這裡，按「輸入」。", done: () => state.maxN >= 1, focus: ["redeemCard"] },
+  { text: `右上角是互動次數，每個操作都要花。分析師每答對一題給你 ${GAME.B_PER_CORRECT} 次。`, next: true, focus: ["energy"] },
+  { text: "紅線是有陷阱的題目，第 2–5 題各有一種。", next: true, focus: ["progressCard"] },
+  { text: "第 1 題：先按 key。key 對了，字母會變成英文（順序還是亂的）。", done: () => p0().solved || p0().st.k === 0, focus: ["puzzleCard"] },
+  { text: "再按 rotation 把順序轉回來，看出整句就輸入答案。", done: () => p0().solved, focus: ["puzzleCard"] },
   { text: "按「下一題」。第 2 題：切換篩選，找出成功登入的攻擊者 IP。", done: () => state.puzzles[1].solved, focus: ["puzzleCard"] },
   { text: "繼續往下解，直到第 2–5 題的陷阱都處理掉。", done: openingHandled, focus: ["puzzleCard"] },
-  { urgent: true, text: () => `踩到陷阱了！在群組告訴工程師需要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("、")}」，把工程師的代碼貼到這裡按「輸入」。`,
+  { urgent: true, text: () => `踩到陷阱！跟工程師要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，代碼貼到這裡按「輸入」。`,
     done: () => !activeTraps().length, focus: ["redeemCard", "alert"] },
-], "之後每題都能用「一鍵解決」直接過，卡住時很好用。第 41 題起每題都有陷阱。比賽結束時按「結算」，把結算碼傳給主持人。");
+], "卡住時可以用「一鍵解決」直接過。第 41 題起每題都有陷阱。比賽結束時按「結算」，把結算碼傳給主持人。");
 Team.bind($("teamBtn"), render, "B");
 </script>
 </body>

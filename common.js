@@ -9,7 +9,7 @@ const ROLES = {
 const roleTitle = k => `${k}・${ROLES[k].title}`;
 
 const GAME = {
-  B_START: 100,        // B 開場就有的互動次數
+  B_START: 0,          // B 開場就有的互動次數（0：開局全靠分析師送分）
   B_PER_CORRECT: 50,   // A 答對一題，B 得到的互動次數
   C_CORRECT_PER_POINT: 1,   // C 每答對幾題得到 1 行動點
   C_OPENING: { n: 3, points: 5 },   // 開局：C 前 n 題每題給 points 點（新手教學買齊開場陷阱的工具用）
@@ -22,9 +22,9 @@ const GAME = {
   INTEL_COST: 1,       // C 查情報：依序查下一個陷阱的種類（不告知在第幾題）
   // 陷阱種類：B 進到陷阱題時觸發，各組相同；效果都持續到解除為止
   TRAP_TYPES: {
-    1: { name: "DoS", desc: "所有操作的代價變三倍", tool: 1 },
-    2: { name: "竄改", desc: "每 20 次操作，目前這題的進度就被打亂一次", tool: 2 },
-    3: { name: "Ransomware", desc: "每進到新的一題都先被鎖 60 秒", tool: 3 },
+    1: { name: "DoS", desc: "操作代價 ×3", tool: 1 },
+    2: { name: "竄改", desc: "每 20 次操作打亂這題", tool: 2 },
+    3: { name: "Ransomware", desc: "每題先鎖 60 秒", tool: 3 },
     4: { name: "病毒", desc: "一鍵解決的價格被遮住", tool: 4 },
   },
   // 解危工具：C 買，B 輸入。編號 1–4 對應同編號的陷阱種類；UNIVERSAL_TOOL 對任何陷阱都有效。當下有對應陷阱就立刻解除，沒有就預先拆除下一個同種陷阱。B 也可以付 TRAP_FIX_PAY 次直接解除
