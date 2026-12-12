@@ -6,12 +6,11 @@
 <title>C・防禦工程師</title>
 <link rel="stylesheet" href="./style.css">
 <style>
-  /* 陷阱順序：一排小按鈕，點一下就買對應工具，買過的劃掉 */
+  /* 陷阱順序：一排小按鈕，點一下就買對應工具，買過的從清單消失 */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .chip { font-size: 14px; padding: 6px 10px; border-radius: 999px; background: #fee2e2; color: var(--bad); white-space: nowrap; font-weight: 500; }
   .chip small { font-size: 11px; opacity: 0.8; margin-left: 4px; }
   .chip:disabled { background: #fee2e2; color: var(--bad); opacity: 0.5; }
-  .chip.done, .chip.done:disabled { background: #eef0f4; color: #9aa1af; text-decoration: line-through; opacity: 1; }
   .chip b { margin-right: 3px; }
   .need { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; background: #dcfce7; color: var(--ok); }
 </style>
@@ -30,10 +29,11 @@
 
   <section class="card">
     <h2>情報：陷阱的順序</h2>
-    <div id="intelList" class="chips"></div>
-    <p id="intelHint" class="hint" style="display:none">點一下陷阱就買它的工具，買過的會劃掉。位置要問破譯師（進度條上的紅線）。</p>
-    <div class="row"><button id="intelBtn" class="ghost">查下一個陷阱的種類</button></div>
+    <!-- 查詢按鈕固定在最上面，清單變長也不會移動 -->
+    <div class="row" style="margin-top:0"><button id="intelBtn" class="ghost">查下一個陷阱的種類</button></div>
     <div id="intelMsg" class="msg"></div>
+    <p id="intelHint" class="hint" style="display:none">點一下陷阱就買它的工具，買過的會從清單消失。位置要問破譯師（進度條上的紅線）。</p>
+    <div id="intelList" class="chips"></div>
   </section>
 
   <section id="sendCard" class="card" style="display:none">
@@ -120,11 +120,12 @@ function render() {
   $("correctCount").textContent = state.correct;
 
   const done = state.chipBought || [];
-  $("intelList").innerHTML = GAME.TRAPS.slice(0, state.intelN).map((t, k) => {
-    const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool], bought = done.includes(k);
-    return `<button class="chip ${bought ? "done" : ""}" data-k="${k}" ${bought || ap() < tool.cost ? "disabled" : ""}
-      title="${bought ? "已買" : `買「${tool.name}」`}"><b>${k + 1}</b>${tt.name}<small>${bought ? "已買" : `${tool.cost} 點`}</small></button>`;
-  }).join("") || '<span class="hint">還沒查到任何陷阱。</span>';
+  // 已買過工具的陷阱直接從清單消失；編號維持陷阱的順序
+  const chips = GAME.TRAPS.slice(0, state.intelN).map((t, k) => ({ t, k })).filter(({ k }) => !done.includes(k));
+  $("intelList").innerHTML = chips.map(({ t, k }) => {
+    const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool];
+    return `<button class="chip" data-k="${k}" ${ap() < tool.cost ? "disabled" : ""} title="買「${tool.name}」"><b>${k + 1}</b>${tt.name}<small>${tool.cost} 點</small></button>`;
+  }).join("") || `<span class="hint">${state.intelN ? "查到的陷阱都買好工具了。" : "還沒查到任何陷阱。"}</span>`;
   $("intelHint").style.display = state.intelN ? "" : "none";
   const allKnown = state.intelN >= GAME.TRAPS.length;
   $("intelBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱的種類（${GAME.INTEL_COST} 點）`;
