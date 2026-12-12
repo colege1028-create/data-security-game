@@ -713,14 +713,14 @@ const openingHandled = () => OPENING.every(k => state.disarmed.includes(k) ||
   (state.triggered.includes(k) && !activeTraps().includes(GAME.TRAPS[k].type)));
 const p0 = () => state.puzzles[0];
 const tut = mountTutorial("B", [
-  { text: "等分析師在群組傳送分代碼，整段複製貼到這裡，按「輸入」。", done: () => state.maxN >= 1, focus: ["redeemCard"] },
+  { text: "等分析師把送分代碼傳到群組，整段複製貼到這裡，按「輸入」。", done: () => state.maxN >= 1, focus: ["redeemCard"] },
   { text: `右上角是互動次數，每個操作都要花。分析師每答對一題給你 ${GAME.B_PER_CORRECT} 次。`, next: true, focus: ["energy"] },
   { text: "紅線是有陷阱的題目，第 2–5 題各有一種。", next: true, focus: ["progressCard"] },
   { text: "第 1 題：先按 key。key 對了，字母會變成英文（順序還是亂的）。", done: () => p0().solved || p0().st.k === 0, focus: ["puzzleCard"] },
   { text: "再按 rotation 把順序轉回來，看出整句就輸入答案。", done: () => p0().solved, focus: ["puzzleCard"] },
   { text: "按「下一題」。第 2 題：切換篩選，找出成功登入的攻擊者 IP。", done: () => state.puzzles[1].solved, focus: ["puzzleCard"] },
   { text: "繼續往下解，直到第 2–5 題的陷阱都處理掉。", done: openingHandled, focus: ["puzzleCard"] },
-  { urgent: true, text: () => `踩到陷阱！跟工程師要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，代碼貼到這裡按「輸入」。`,
+  { urgent: true, text: () => `踩到陷阱！當面跟工程師說要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，再把他傳到群組的代碼貼到這裡。`,
     done: () => !activeTraps().length, focus: ["redeemCard", "alert"] },
 ], "卡住時可以用「一鍵解決」直接過。第 41 題起每題都有陷阱。比賽結束時按「結算」，把結算碼傳給主持人。");
 Team.bind($("teamBtn"), render, "B");

@@ -283,6 +283,7 @@ function exposeTestHooks(hooks) {
 //   next：說明型步驟，按「下一步」才算完成
 //   urgent：插隊步驟（例如踩到陷阱），未完成時優先顯示，不算進步驟編號
 // 頁面每次 render 後呼叫 tut.update()；tut.flag(k, v) 記錄頁面狀態以外的動作（例如按過複製）
+// tut.onEnd：教學完成、關閉或跳過時呼叫（頁面可設成 render，解除教學中的限制）
 function mountTutorial(role, steps, finalText) {
   const KEY = "dsg-tut-" + role;
   let st; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { st = {}; }
@@ -301,6 +302,7 @@ function mountTutorial(role, steps, finalText) {
     if (t.startsWith("next")) return api.flag(t, true);
     if (t === "skip" && !confirm("跳過新手教學？跳過後不會再出現。")) return;
     st.end = t === "skip" ? "skip" : "closed"; save(); api.update();
+    if (api.onEnd) api.onEnd();
   };
   const api = {
     active: () => !st.end,
@@ -314,7 +316,7 @@ function mountTutorial(role, steps, finalText) {
         const urgent = steps.find(s => s.urgent && !s.done());
         const k = main.findIndex(s => !s.done());
         const cur = urgent || main[k];
-        if (!cur) { st.end = "done"; save(); }
+        if (!cur) { st.end = "done"; save(); if (api.onEnd) setTimeout(api.onEnd); }
         else {
           const focus = val(cur.focus) || [];
           const els = focus.map($).filter(Boolean).map(el => el.closest(".card") || el);
