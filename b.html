@@ -61,7 +61,7 @@
 
 <main>
 
-  <section class="card">
+  <section id="redeemCard" class="card">
     <h2>收碼：貼上分析師的送分或工程師的解危工具</h2>
     <textarea id="redeemInput" placeholder="整段訊息貼上即可"></textarea>
     <div class="row"><button id="redeemBtn">輸入</button></div>
@@ -69,7 +69,7 @@
     <div id="inv" class="inv"></div>
   </section>
 
-  <section class="card">
+  <section id="progressCard" class="card">
     <h2 id="progressLabel">進度</h2>
     <div class="progress"><div id="progressFill" class="fill"></div><div id="progressMarks"></div></div>
     <p class="hint">紅色標記：那一題有陷阱；綠色短線：已被工具預先拆除</p>
@@ -78,7 +78,7 @@
   <!-- 陷阱提示：放在進度條和題目之間 -->
   <div id="alert" class="alert" style="display:none"></div>
 
-  <section class="card">
+  <section id="puzzleCard" class="card">
     <h2 id="puzzleTitle">第 1 題</h2>
     <p id="puzzleIntro" class="hint"></p>
     <div class="cipher-wrap">
@@ -292,7 +292,7 @@ const PUZZLES = TEXTS.map((_, i) => {
 const TY = i => TYPES[PUZZLES[i].type];
 
 // ===== 狀態 =====
-const STORE_KEY = "dsg-b-v8";
+const STORE_KEY = "dsg-b-v9";
 const freshState = () => ({
   energy: GAME.B_START, maxN: 0, current: 0, log: [],
   puzzles: PUZZLES.map((P, i) => ({ st: TY(i).init(P), solved: false, u: [] })),
@@ -543,6 +543,9 @@ function redeem() {
     addLog(`收分 +${gain}（${r.who || "?"}，累計 ${r.n} 題）`);
     setMsg($("redeemMsg"), `+${gain} 次互動（累計答對 ${r.n} 題）`, "ok");
   } else if (r.kind === "tools") {
+    // 綁定工程師：收到第一位工程師的工具後就鎖定，其他人的工具碼一律拒收
+    const boundC = (state.members || {}).C, cWho = Team.name(r.team);
+    if (boundC && cWho !== boundC) return setMsg($("redeemMsg"), `這是 ${cWho} 的工具；你的${ROLES.C.short}已綁定為 ${boundC}，不能收`, "bad");
     // 每種工具只套用比已收到的累計數多出來的部分；舊的工具碼不會重複生效
     const got = state.toolsGot, texts = [];
     r.counts.forEach((c, j) => {
@@ -552,7 +555,7 @@ function redeem() {
       got[id] = Math.max(got[id] || 0, c);
     });
     if (!texts.length) return setMsg($("redeemMsg"), "沒有新的工具（這則已經收過了）", "bad");
-    state.members = { ...(state.members || {}), C: Team.name(r.team) };  // 工具碼帶工程師代號
+    state.members = { ...(state.members || {}), C: Team.name(r.team) };  // 第一次收到時綁定（工具碼帶工程師代號）
     setMsg($("redeemMsg"), texts.join("；"), "ok");
   } else {
     return setMsg($("redeemMsg"), "這個版本不使用這種代碼", "bad");
@@ -679,6 +682,7 @@ function render() {
   $("tamperBadge").classList.toggle("danger", tLeft <= 5);
 
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
+  tut.update();
 }
 
 // ===== 綁定 =====
@@ -702,6 +706,16 @@ $("roleTitle").textContent = document.title = roleTitle("B");
 $("settleBtn").onclick = settle;
 $("resultCopy").onclick = () => copyText(state.settled.text, $("settleMsg"));
 exposeTestHooks({ role: "B", outgoing: () => (state.settled ? state.settled.text : null), receive: text => { $("redeemInput").value = text; alertText = ""; redeem(); return $("redeemMsg").textContent; } });
+// 新手教學：第 1 題 Caesar → 第 2 題 Log → 開場四個陷阱（第 2–5 題）都解除或預先拆除才算完成；收分析師的送分是背景任務
+const OPENING = GAME.TRAPS.map((_, k) => k).filter(k => GAME.TRAPS[k].at <= 5);
+const openingHandled = () => OPENING.every(k => state.disarmed.includes(k) ||
+  (state.triggered.includes(k) && !activeTraps().includes(GAME.TRAPS[k].type)));
+const tut = mountTutorial("B", [
+  { text: "右上角是互動次數，每個操作都要花。進度條上的紅線是有陷阱的題目。第 1 題 Caesar：按 key、rotation 讓英文出現（每按一次花 1 次），看出明文就輸入答案。", done: () => state.puzzles[0].solved, focus: ["puzzleCard"] },
+  { text: "分析師把送分代碼貼到群組後，整段複製，貼到最上面的收碼框按「輸入」：互動次數增加，並綁定分析師。", done: () => state.maxN >= 1, focus: ["redeemCard"], bg: true },
+  { text: "按「下一題」。第 2 題 Log 分析：切換篩選（每次 5 次）找出成功登入的攻擊者 IP。注意：第 2–5 題各有一種陷阱，踩到時上方會出現橘色提示，寫著效果和需要的道具，請在群組告訴工程師。", done: () => state.puzzles[1].solved, focus: ["puzzleCard", "alert"] },
+  { text: "工程師傳來代碼時，整段貼到收碼框：陷阱正在作用就解除，還沒踩到就預先拆除（進度條變綠色短線）；同時綁定工程師。把第 2–5 題的四個陷阱都處理掉，教學就完成。", done: openingHandled, focus: ["redeemCard", "alert"] },
+], "之後每題都能用「一鍵解決」直接過（花步數 × 5 倍的次數），卡住時很好用。第 41 題起每題都有陷阱。比賽結束時按「結算」，把結算碼傳給主持人。");
 Team.bind($("teamBtn"), render, "B");
 </script>
 </body>

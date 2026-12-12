@@ -12,6 +12,7 @@ const GAME = {
   B_START: 100,        // B 開場就有的互動次數
   B_PER_CORRECT: 50,   // A 答對一題，B 得到的互動次數
   C_CORRECT_PER_POINT: 1,   // C 每答對幾題得到 1 行動點
+  C_OPENING: { n: 3, points: 5 },   // 開局：C 前 n 題每題給 points 點（新手教學買齊開場陷阱的工具用）
   COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 5, COST_UNDO: 3,
   LOG_STEP: 5,         // Log 分析每切一次篩選的代價（其他題型每步 COST_STEP）
   RANSOM_SECONDS: 60,
@@ -40,7 +41,7 @@ const GAME = {
   LATE_FROM: 41,
   LATE_CYCLE: [1, 2, 4, 3],   // DoS → 竄改 → 病毒 → Ransomware
   TRAPS: [
-    { at: 3, type: 1 }, { at: 6, type: 2 }, { at: 9, type: 4 }, { at: 12, type: 3 },
+    { at: 2, type: 1 }, { at: 3, type: 2 }, { at: 4, type: 4 }, { at: 5, type: 3 },   // 開場：四種各一個（新手教學）
     { at: 16, type: 1 }, { at: 20, type: 3 }, { at: 24, type: 2 }, { at: 28, type: 4 },
     { at: 33, type: 3 }, { at: 38, type: 1 },
   ],
@@ -209,7 +210,8 @@ function quizOrder() {
 }
 
 // getState() 回傳含 { order, pos, cur } 的狀態物件；onCorrect() 加分；onChange() 存檔並更新頁面
-function mountQuiz(el, getState, { onCorrect, onChange }) {
+// paused()：回傳 true 時不自動公開答案（新手教學中），計時從暫停結束才開始
+function mountQuiz(el, getState, { onCorrect, onChange, paused }) {
   let built = null, statusEl = null, nextBtn = null;
   const S = () => getState();
   const ended = () => S().pos >= S().order.length;
@@ -246,6 +248,7 @@ function mountQuiz(el, getState, { onCorrect, onChange }) {
     if (built !== (ended() ? "end" : S().pos)) build();
     if (ended()) return;
     const c = cur(), now = Date.now(), q = QUESTIONS[S().order[S().pos]];
+    if (paused && paused()) c.start = now;
     if (!c.done && now - c.start >= QUIZ_RULES.REVEAL_AFTER * 1000) { c.done = "revealed"; onCorrect(); onChange(); }
     const lockLeft = Math.ceil((c.lockUntil - now) / 1000);
     el.querySelectorAll(".opt").forEach(b => {
@@ -270,4 +273,47 @@ function mountQuiz(el, getState, { onCorrect, onChange }) {
 //   receive(text) → 收下一段訊息，回傳結果文字
 function exposeTestHooks(hooks) {
   window.DSG = Object.assign({ version: 1 }, hooks);
+}
+
+// ===== 新手教學 =====
+// 疊在正式遊戲上：畫面底部固定一條步驟提示，做完一步自動換下一步；可以跳過。
+// steps：[{ text, done: () => bool, focus: ["元素 id"], bg: true }]
+//   bg：背景任務（例如等隊友的代碼），不擋住後面的步驟；全部完成（含背景任務）才算教學完成
+// 頁面每次 render 後呼叫 tut.update()；tut.flag(k, v) 記錄頁面狀態以外的動作（例如按過複製）
+function mountTutorial(role, steps, finalText) {
+  const KEY = "dsg-tut-" + role;
+  let st; try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { st = {}; }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+  const bar = document.createElement("div");
+  bar.className = "tut";
+  document.body.appendChild(bar);
+  bar.onclick = e => {
+    const a = e.target.closest("[data-tut]");
+    if (!a) return;
+    if (a.dataset.tut === "skip" && !confirm("跳過新手教學？跳過後不會再出現。")) return;
+    st.end = a.dataset.tut === "skip" ? "skip" : "closed"; save(); api.update();
+  };
+  const api = {
+    active: () => !st.end,
+    flag(k, v) { if (v === undefined) return (st.f || {})[k]; st.f = { ...(st.f || {}), [k]: v }; save(); api.update(); },
+    update() {
+      document.querySelectorAll(".tut-focus").forEach(e => e.classList.remove("tut-focus"));
+      if (st.end === "skip" || st.end === "closed") { bar.style.display = "none"; document.body.classList.remove("has-tut"); return; }
+      bar.style.display = ""; document.body.classList.add("has-tut");
+      if (!st.end) {
+        const left = steps.filter(s => !s.done());
+        if (!left.length) { st.end = "done"; save(); }
+        else {
+          const cur = left.find(s => !s.bg) || left[0];
+          const others = left.filter(s => s.bg && s !== cur);
+          (cur.focus || []).forEach(id => { const el = $(id); if (el) (el.closest(".card") || el).classList.add("tut-focus"); });
+          bar.innerHTML = `<div class="tut-head"><b>新手教學 ${steps.length - left.length + 1}/${steps.length}</b><span data-tut="skip">跳過教學</span></div>
+            <p>${cur.text}</p>${others.map(s => `<p class="tut-bg">同時：${s.text}</p>`).join("")}`;
+          return;
+        }
+      }
+      bar.innerHTML = `<div class="tut-head"><b>新手教學完成 🎉</b></div><p>${finalText}</p><div class="row"><button data-tut="close">知道了</button></div>`;
+    },
+  };
+  return api;
 }

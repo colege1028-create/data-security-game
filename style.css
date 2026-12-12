@@ -56,3 +56,14 @@ details summary { font-size: 13px; color: var(--muted); cursor: pointer; }
   .stats { gap: 8px; font-size: 11px; }
   .stats b { font-size: 17px; }
 }
+
+/* 新手教學：底部固定的步驟提示，目前步驟要操作的卡片加橘框 */
+.tut { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #fff7ed; border-top: 2px solid #f97316;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); font-size: 14px; max-height: 40vh; overflow-y: auto; box-shadow: 0 -4px 12px rgba(0,0,0,0.08); }
+.tut > * { max-width: 560px; margin-left: auto; margin-right: auto; }
+.tut p { margin: 6px auto 0; line-height: 1.5; }
+.tut .tut-head { display: flex; justify-content: space-between; align-items: center; color: #c2410c; }
+.tut .tut-head span { font-size: 12px; color: #9aa1af; text-decoration: underline; cursor: pointer; }
+.tut .tut-bg { font-size: 13px; color: #9a3412; }
+body.has-tut main { padding-bottom: 200px; }
+.tut-focus { outline: 3px solid #f97316; outline-offset: 2px; }

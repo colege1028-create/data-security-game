@@ -23,7 +23,7 @@
 </header>
 <main>
   <section class="card">
-    <h2>答題賺行動點（每答對 <span id="perCorrect"></span> 題 +1 點，已答對 <span id="correctCount">0</span> 題）</h2>
+    <h2>答題賺行動點（<span id="perCorrect"></span>，已答對 <span id="correctCount">0</span> 題）</h2>
     <div id="quiz"></div>
   </section>
 
@@ -70,14 +70,17 @@
 <script src="./questions.js"></script>
 <script src="./common.js"></script>
 <script>
-const STORE_KEY = "dsg-c-v9";
+const STORE_KEY = "dsg-c-v10";
 $("roleTitle").textContent = document.title = roleTitle("C");
 // C 和 A 用同一套題目、同樣順序，方便討論
 const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, correct: 0, bonus: 0, spent: 0,
   intelN: 0, log: [], bought: {}, lastTool: null });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
-const ap = () => Math.floor(state.correct / GAME.C_CORRECT_PER_POINT) + state.bonus - state.spent;
+// 開局前 C_OPENING.n 題每題 C_OPENING.points 點，之後每 C_CORRECT_PER_POINT 題 1 點
+const earned = () => { const o = GAME.C_OPENING, k = Math.min(state.correct, o.n);
+  return k * o.points + Math.floor((state.correct - k) / GAME.C_CORRECT_PER_POINT); };
+const ap = () => earned() + state.bonus - state.spent;
 function pay(cost, msgEl) {
   if (ap() < cost) { setMsg(msgEl, `行動點不足（需要 ${cost}）`, "bad"); return false; }
   state.spent += cost; return true;
@@ -130,7 +133,7 @@ function buyTool(id, fromIntel) {
 
 function render() {
   $("ap").textContent = ap();
-  $("perCorrect").textContent = GAME.C_CORRECT_PER_POINT;
+  $("perCorrect").textContent = `前 ${GAME.C_OPENING.n} 題每題 ${GAME.C_OPENING.points} 點，之後每答對 ${GAME.C_CORRECT_PER_POINT} 題 1 點`;
   $("correctCount").textContent = state.correct;
 
   // 已被庫存抵掉的陷阱從清單消失；編號維持陷阱的順序
@@ -151,6 +154,7 @@ function render() {
   $("sendCard").style.display = state.lastTool ? "" : "none";
   $("toolOut").textContent = state.lastTool || "";
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
+  tut.update();
 }
 
 $("toolList").onclick = e => { const b = e.target.closest("button[data-id]"); if (b) buyTool(b.dataset.id); };
@@ -159,10 +163,20 @@ $("intelList").onclick = e => {
   if (b) { const k = +b.dataset.k; buyTool(GAME.TRAP_TYPES[GAME.TRAPS[k].type].tool, true); }
 };
 $("intelBtn").onclick = buyIntel;
-$("toolCopy").onclick = () => copyText(state.lastTool, $("copyMsg"));
+$("toolCopy").onclick = () => { copyText(state.lastTool, $("copyMsg")); tut.flag("sent", state.lastTool); };
 $("addBtn").onclick = () => { state.bonus += 5; save(); render(); };
 $("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
-const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); } });
+// 新手教學：答前三題拿點數 → 查情報 → 買工具 → 傳出去 → 買齊開場四個陷阱的工具
+const OPENING = GAME.TRAPS.map((_, k) => k).filter(k => GAME.TRAPS[k].at <= 5);   // 開場陷阱（第 2–5 題）
+const toolsTotal = () => Object.values(state.bought).reduce((a, b) => a + b, 0);
+const tut = mountTutorial("C", [
+  { text: `答對前 ${GAME.C_OPENING.n} 題：開局每題 ${GAME.C_OPENING.points} 點。答錯會暫停 5 秒；教學中不會自動公開答案。`, done: () => state.correct >= GAME.C_OPENING.n, focus: ["quiz"] },
+  { text: `按「查下一個陷阱的種類」（${GAME.INTEL_COST} 點），看第 1 個陷阱是什麼。`, done: () => state.intelN >= 1, focus: ["intelBtn"] },
+  { text: "點清單上的陷阱按鈕，買它的工具。買過的會從清單消失。", done: () => toolsTotal() >= 1, focus: ["intelList"] },
+  { text: "按「複製工具代碼」，貼到隊伍群組。破譯師貼上後，陷阱正在作用就解除，還沒踩到就預先拆除；同時綁定你。", done: () => !!tut.flag("sent"), focus: ["sendCard"] },
+  { text: "開場第 2–5 題有四種陷阱。重複「查情報 → 點陷阱買工具 → 複製傳出去」，直到四個都備好工具並傳出最新的代碼。", done: () => { const cov = covered(); return OPENING.every(k => cov.has(k)) && tut.flag("sent") === state.lastTool; }, focus: ["intelBtn", "intelList"] },
+], `代碼包含買過的全部工具，只要傳最新一則。點數夠時可以買萬能防禦（${GAME.TOOLS[GAME.UNIVERSAL_TOOL].cost} 點）：一次解除所有作用中的陷阱，沒有的話拆除下一個陷阱。從現在起題目出現 30 秒後會自動公開答案，照樣給分。`);
+const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); }, paused: tut.active });
 exposeTestHooks({ role: "C", outgoing: () => state.lastTool || null });
 Team.bind($("teamBtn"), render, "C");
 </script>
