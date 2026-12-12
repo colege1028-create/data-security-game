@@ -50,7 +50,7 @@ const GAME = {
 { let n = 0;
   for (const seg of GAME.LATE) for (let at = seg.from; at <= seg.to; at += seg.every) GAME.TRAPS.push({ at, type: GAME.LATE_CYCLE[n++ % GAME.LATE_CYCLE.length] }); }
 
-// 代碼設定：工具種類數要和工具碼的欄位一致
+// 代碼設定（頁面內部用）：工具種類數要和工具碼的欄位一致
 if (typeof Codec !== "undefined") Codec.configure({ tools: Object.keys(GAME.TOOLS).length });
 
 const $ = id => document.getElementById(id);

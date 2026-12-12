@@ -1,4 +1,4 @@
-// 代碼編碼／解碼：A、B、C 共用。
+// 代碼編碼／解碼：A、B、C 共用。要在頁面以外產生代碼，請用 gen.js（參考實作）或直接呼叫本檔的 encode 函式，不要自行重寫。
 // 代碼一律是「固定長度的大寫英文字母」：送分碼 8 個、工具碼 12 個、結算碼 28 個。輸入不分大小寫，中間夾空格也可以。
 // 位元格式：[檢查碼][類型 2 bit][各欄位（固定 bit 數）]，整串和固定的 keystream 做 XOR，再換成 26 進位的字母。
 //   檢查碼用滿剩下的容量（CRC-32 取前幾 bit，至少 16 bit），放在最前面，數值差一點代碼也會差很多。
@@ -19,11 +19,11 @@ const Codec = (() => {
   const LENS = [...new Set(SPECS.map(s => s.len))].sort((a, b) => b - a);
   const ks = i => (KEY[(i >> 3) & 15] >> (i & 7)) & 1 ^ ((i * 7) >> 2) & 1;
 
-  // 檢查碼起始值：0 = 目前格式；1 = 相容格式（頁面設定前、或單獨使用本檔時的輸出，兩種都能讀）
+  // 檢查碼起始值：1 = 標準格式（本檔、gen.js 預設輸出，所有頁面都能讀）；0 = 頁面內部格式（common.js 設定後使用）
   const INIT = [0xffffffff, 0];
   let cfg = null;
   const fmtNow = () => (cfg ? 0 : 1);
-  // 收過相容格式的代碼後，結算碼也沿用相容格式，讓同一隊的代碼格式一致
+  // 收過標準格式的代碼後，結算碼也沿用標準格式，讓同一隊的代碼格式一致
   const FMT_KEY = "dsg-fmt";
   const store = typeof document !== "undefined" && typeof localStorage !== "undefined" ? localStorage : null;
   const keepFmt = f => { if (f && store) try { store.setItem(FMT_KEY, "1"); } catch (e) {} };
