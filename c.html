@@ -21,7 +21,7 @@
   <section class="card">
     <h2>情報：破譯師的題目裡藏著陷阱</h2>
     <div id="intelList"></div>
-    <div class="row"><button id="posBtn" class="ghost">查下一個陷阱在第幾題</button></div>
+    <div class="row"><button id="intelBtn" class="ghost">查下一個陷阱的種類</button></div>
     <div id="intelMsg" class="msg"></div>
   </section>
 
@@ -54,11 +54,11 @@
 <script src="./questions.js"></script>
 <script src="./common.js"></script>
 <script>
-const STORE_KEY = "dsg-c-v6";
+const STORE_KEY = "dsg-c-v7";
 $("roleTitle").textContent = document.title = roleTitle("C");
 // C 和 A 用同一套題目、同樣順序，方便討論
 const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, correct: 0, bonus: 0, spent: 0,
-  intelPos: 0, intelType: [], log: [], bought: {}, lastTool: null });
+  intelN: 0, log: [], bought: {}, lastTool: null });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 const ap = () => Math.floor(state.correct / GAME.C_CORRECT_PER_POINT) + state.bonus - state.spent;
@@ -73,17 +73,11 @@ function addLog(text) {
 }
 
 // ===== 情報 =====
-function buyPos() {
-  if (state.intelPos >= GAME.TRAPS.length || !pay(GAME.INTEL_COST.pos, $("intelMsg"))) return render();
-  const t = GAME.TRAPS[state.intelPos++];
-  setMsg($("intelMsg"), `下一個陷阱在第 ${t.at} 題`, "ok");
-  save(); render();
-}
-function buyType(k) {
-  if (state.intelType.includes(k) || !pay(GAME.INTEL_COST.type, $("intelMsg"))) return render();
-  state.intelType.push(k);
-  const tt = GAME.TRAP_TYPES[GAME.TRAPS[k].type];
-  setMsg($("intelMsg"), `第 ${GAME.TRAPS[k].at} 題的陷阱是「${tt.name}」，對應工具：${GAME.TOOLS[tt.tool].name}`, "ok");
+// 依陷阱順序一個一個查種類，不告知在第幾題
+function buyIntel() {
+  if (state.intelN >= GAME.TRAPS.length || !pay(GAME.INTEL_COST, $("intelMsg"))) return render();
+  const k = state.intelN++, tt = GAME.TRAP_TYPES[GAME.TRAPS[k].type];
+  setMsg($("intelMsg"), `第 ${k + 1} 個陷阱是「${tt.name}」，對應工具：${GAME.TOOLS[tt.tool].name}`, "ok");
   save(); render();
 }
 
@@ -107,15 +101,14 @@ function render() {
   $("perCorrect").textContent = GAME.C_CORRECT_PER_POINT;
   $("correctCount").textContent = state.correct;
 
-  $("intelList").innerHTML = GAME.TRAPS.slice(0, state.intelPos).map((t, k) => {
-    const known = state.intelType.includes(k), tt = GAME.TRAP_TYPES[t.type];
-    return `<div class="item"><div><div class="name">陷阱 ${k + 1}：第 ${t.at} 題</div>
-      <div class="desc">${known ? `${tt.name}：${tt.desc}（工具：${GAME.TOOLS[tt.tool].name}）` : "種類未知"}</div></div>
-      ${known ? "" : `<button data-k="${k}" ${ap() < GAME.INTEL_COST.type ? "disabled" : ""}>查種類（${GAME.INTEL_COST.type} 點）</button>`}</div>`;
+  $("intelList").innerHTML = GAME.TRAPS.slice(0, state.intelN).map((t, k) => {
+    const tt = GAME.TRAP_TYPES[t.type];
+    return `<div class="item"><div><div class="name">第 ${k + 1} 個陷阱：${tt.name}</div>
+      <div class="desc">${tt.desc}（工具：${GAME.TOOLS[tt.tool].name}）</div></div></div>`;
   }).join("") || '<p class="hint">還沒查到任何陷阱。</p>';
-  const allKnown = state.intelPos >= GAME.TRAPS.length;
-  $("posBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱在第幾題（${GAME.INTEL_COST.pos} 點）`;
-  $("posBtn").disabled = allKnown || ap() < GAME.INTEL_COST.pos;
+  const allKnown = state.intelN >= GAME.TRAPS.length;
+  $("intelBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱的種類（${GAME.INTEL_COST} 點）`;
+  $("intelBtn").disabled = allKnown || ap() < GAME.INTEL_COST;
 
   $("toolList").innerHTML = Object.entries(GAME.TOOLS).map(([id, t]) => `
     <div class="item"><div><div class="name">${t.name}${state.bought[id] ? `（已買 ${state.bought[id]}）` : ""}</div><div class="desc">${t.desc}</div></div>
@@ -125,9 +118,8 @@ function render() {
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
 }
 
-$("intelList").onclick = e => { const b = e.target.closest("button[data-k]"); if (b) buyType(+b.dataset.k); };
 $("toolList").onclick = e => { const b = e.target.closest("button[data-id]"); if (b) buyTool(b.dataset.id); };
-$("posBtn").onclick = buyPos;
+$("intelBtn").onclick = buyIntel;
 $("toolCopy").onclick = () => copyText(state.lastTool, $("toolMsg"));
 $("addBtn").onclick = () => { state.bonus += 5; save(); render(); };
 $("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
