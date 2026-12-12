@@ -515,7 +515,10 @@ function redeem() {
   if (state.settled) return setMsg($("redeemMsg"), "已經結算，不能再收碼", "bad");
   const text = $("redeemInput").value.trim();
   if (!text) return setMsg($("redeemMsg"), "請先貼上訊息", "bad");
-  const r = Codec.extract(text);
+  // 只要貼上的內容包含有效的送分碼或工具碼就收；工具碼要符合目前的工具種類數
+  const nTools = Object.keys(GAME.TOOLS).length;
+  const r = Codec.extract(text, r => r.kind === "score" ||
+    (r.kind === "tools" && r.team < 78 && r.counts.length === nTools && r.counts.every(c => c <= 99)));
   if (!r) return setMsg($("redeemMsg"), "找不到有效的代碼", "bad");
 
   if (r.kind === "score") {

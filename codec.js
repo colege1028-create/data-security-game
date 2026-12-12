@@ -140,8 +140,10 @@ const Codec = (() => {
     if (r.type === TYPE.SCORE) {
       const v = readVarint(p, 0);
       if (!v) return { error: "代碼不完整" };
-      const who = v.pos < p.length ? decStr(p, v.pos) : null;
-      return { kind: "score", n: v.value, who: who ? who.value : "" };
+      // 送分碼要剛好是「題數＋分析師代號（字母＋1–3）」，避免把隨便一段字誤認成送分
+      const who = decStr(p, v.pos);
+      if (!who || who.pos !== p.length || !/^[A-Z][1-3]$/.test(who.value)) return { error: "代碼不完整" };
+      return { kind: "score", n: v.value, who: who.value };
     }
     if (r.type === TYPE.ATTACK) {
       if (p.length < 2) return { error: "代碼不完整" };
@@ -157,12 +159,17 @@ const Codec = (() => {
     return { error: "目前不支援這種代碼，請重新整理網頁" };
   }
 
-  // 從貼上的整段訊息找出任一種有效代碼（取最後一個）
-  function extract(text) {
-    const tokens = (text.match(/[A-Za-z0-9_-]{4,}/g) || []).reverse();
-    for (const t of tokens) {
-      const r = parse(t);
-      if (!r.error) return { code: t, ...r };
+  // 從貼上的整段訊息找出有效代碼：只要訊息裡「包含」代碼就行，前後黏著其他英數字也找得到。
+  // 從最後面往前找；同一段英數字裡先試最長的。accept(r) 可再篩選要哪種代碼。
+  function extract(text, accept = () => true) {
+    const runs = (String(text).match(/[A-Za-z0-9_-]{4,}/g) || []).reverse();
+    for (const run of runs) {
+      for (let len = Math.min(run.length, 64); len >= 4; len--) {
+        for (let i = run.length - len; i >= 0; i--) {
+          const t = run.slice(i, i + len), r = parse(t);
+          if (!r.error && accept(r)) return { code: t, ...r };
+        }
+      }
     }
     return null;
   }
