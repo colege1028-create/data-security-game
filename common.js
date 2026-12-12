@@ -111,13 +111,45 @@ const Team = {
     document.body.appendChild(box);
     input.focus();
   },
-  // 綁定頁首的代號按鈕；還沒設定時先跳出輸入框
+  // 頁首的代號只顯示、不能點（改代號要用頁面最底下的「重選」）；還沒設定時先跳出輸入框（直接開角色頁或測試台時）
   bind(btn, onChange, role) {
     const show = () => { btn.textContent = this.get(role); };
-    btn.onclick = () => this.pick(() => { show(); onChange(); }, role);
+    btn.onclick = null; btn.style.cursor = "default";
     if (this.get(role)) { show(); onChange(); } else this.pick(() => { show(); onChange(); }, role);
+    mountRegret(role);
   },
 };
+
+// 統一入口（index.html）記下這支手機的身分：{ code: "A1", role: "B" }
+const Player = {
+  KEY: "dsg-player",
+  get() { try { const p = JSON.parse(localStorage.getItem(this.KEY)); return p && Team.valid(p.code) && ROLES[p.role] ? p : null; } catch (e) { return null; } },
+  set(code, role) { localStorage.setItem(this.KEY, JSON.stringify({ code, role })); Team.set(role, code); },
+  clear() { localStorage.removeItem(this.KEY); },
+  page: role => `${role.toLowerCase()}.html`,
+};
+
+// 後悔：放在頁面最底下的小字，點開後還要輸入「重選」才會生效，平常不會誤觸
+function mountRegret(role) {
+  if (document.getElementById("regret")) return;
+  const box = document.createElement("div");
+  box.id = "regret";
+  box.style.cssText = "text-align:center;margin:40px 0 24px;font-size:12px;color:#b6bdcc";
+  box.innerHTML = `<span class="open" style="text-decoration:underline;cursor:pointer">選錯代號或角色？</span>
+    <div class="form" style="display:none;margin-top:10px;text-align:left" >
+      <p class="hint">回到入口重新輸入代號、選角色。這支手機在這個角色的進度會保留，但之後要從入口重新進入。確定的話請輸入「重選」。</p>
+      <div class="row"><input type="text" placeholder="重選"><button class="ghost">確定</button></div>
+      <div class="msg"></div>
+    </div>`;
+  const form = box.querySelector(".form"), input = box.querySelector("input"), msg = box.querySelector(".msg");
+  box.querySelector(".open").onclick = () => { form.style.display = form.style.display ? "" : "none"; };
+  box.querySelector("button").onclick = () => {
+    if (input.value.trim() !== "重選") return setMsg(msg, "請輸入「重選」兩個字", "bad");
+    Player.clear(); localStorage.removeItem(Team.key(role));
+    location.href = "./index.html";
+  };
+  (document.querySelector("main") || document.body).appendChild(box);
+}
 
 // 答題元件：A、C 共用同一套題目與順序，方便兩人討論。
 // 答錯：暫停 WRONG_PAUSE 秒，錯的選項不能再選，不會跳下一題。
