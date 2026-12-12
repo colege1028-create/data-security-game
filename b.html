@@ -129,7 +129,7 @@ const PUZZLES = TEXTS.map((text, i) => {
 // ===== 狀態 =====
 const STORE_KEY = "dsg-b-v3";
 const freshState = () => ({
-  energy: 0, maxN: 0, current: 0, log: [],
+  energy: GAME.B_START, maxN: 0, current: 0, log: [],
   puzzles: PUZZLES.map(p => ({ r: p.r, k: p.k, solved: false, u: [] })),
   used: [],        // 輸入過的工具碼
   tools: { 1: 0, 2: 0, 3: 0, 4: 0 },   // 備著的解危工具

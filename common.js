@@ -2,6 +2,7 @@
 
 const GAME = {
   TEAM_COUNT: 9,
+  B_START: 100,        // B 開場就有的互動次數
   B_PER_CORRECT: 20,   // A 答對一題，B 得到的互動次數
   C_PER_CORRECT: 1,    // C 答對一題得到的行動點
   COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 5, COST_UNDO: 3,
