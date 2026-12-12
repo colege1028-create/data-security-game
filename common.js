@@ -181,21 +181,27 @@ function mountWipe() {
 // 題目出現 REVEAL_AFTER 秒後公開答案與理由，並照樣給分；答得快就能多答幾題。A、C 各自計時，不強制同步。
 const QUIZ_RULES = { WRONG_PAUSE: 5, REVEAL_AFTER: 30 };
 const QUIZ_LEVELS = { easy: "送分題", trivia: "冷知識", pro: "專業題" };
-const QUIZ_PATTERN = ["easy", "easy", "easy", "trivia", "pro"];  // 每 5 題的難度順序
+// 題庫分批（題目的 b 欄位，沒寫就是第 1 批）；先出完第 1 批，再出第 2 批。後面的批次冷知識、專業題比例較高
+const QUIZ_BATCHES = [
+  { b: 1, pattern: ["easy", "easy", "easy", "trivia", "pro"] },   // 第 1–100 題：3:1:1
+  { b: 2, pattern: ["easy", "easy", "trivia", "pro"] },            // 第 101–200 題：2:1:1
+];
 const QUIZ_ROUNDS = 3;  // 題庫答完就從頭再來，最多幾輪
 
-// 依 QUIZ_PATTERN 交錯排出一輪（各難度內用固定種子打亂，A、C 順序相同），再重複 QUIZ_ROUNDS 輪
+// 每一批依 pattern 交錯排出（各難度內用固定種子打亂，A、C 順序相同），各批依序接起來，再重複 QUIZ_ROUNDS 輪
 function quizOrder() {
-  const pools = {}, used = {};
-  Object.keys(QUIZ_LEVELS).forEach((d, k) => {
-    pools[d] = shuffleSeeded(QUESTIONS.map((_, i) => i).filter(i => QUESTIONS[i].d === d), 500 + k);
-    used[d] = 0;
-  });
   const round = [];
-  for (let added = true; added;) {
-    added = false;
-    for (const d of QUIZ_PATTERN) if (used[d] < pools[d].length) { round.push(pools[d][used[d]++]); added = true; }
-  }
+  QUIZ_BATCHES.forEach(({ b, pattern }, bi) => {
+    const pools = {}, used = {};
+    Object.keys(QUIZ_LEVELS).forEach((d, k) => {
+      pools[d] = shuffleSeeded(QUESTIONS.map((_, i) => i).filter(i => QUESTIONS[i].d === d && (QUESTIONS[i].b || 1) === b), 500 + k + bi * 10);
+      used[d] = 0;
+    });
+    for (let added = true; added;) {
+      added = false;
+      for (const d of pattern) if (used[d] < pools[d].length) { round.push(pools[d][used[d]++]); added = true; }
+    }
+  });
   return Array.from({ length: QUIZ_ROUNDS }, () => round).flat();
 }
 
