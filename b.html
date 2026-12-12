@@ -307,6 +307,7 @@ const freshState = () => ({
   startAt: null,     // 進入破解畫面（輸入隊伍後）的時間，用時從這裡開始算
   lastSolveAt: null, // 最後一次破解的時間，排名同題數時比這個
   fixesPaid: 0,      // 付次數解除陷阱的次數
+  toolDefenses: 0,   // 靠工具抵禦陷阱的次數（最佳工程師用）
   members: { A: "", C: "" },  // 收到分析師送分、工程師工具時自動記下送出者
   settled: null,     // 結算：{ at, text }
 });
@@ -429,6 +430,7 @@ function checkTrap() {
       text = `第 ${t.at} 題的陷阱「${tt.name}」已在作用中，效果不疊加`;
     } else if (state.tools[tt.tool] > 0) {
       state.tools[tt.tool]--;
+      state.toolDefenses = (state.toolDefenses || 0) + 1;
       text = `第 ${t.at} 題的陷阱「${tt.name}」被備著的${tool.name}擋下`;
     } else {
       text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請${ROLES.C.short}買「${tool.name}」，或付次數解除`;
@@ -504,6 +506,7 @@ function payFix(type) {
 function useTool(id, who) {
   const tool = GAME.TOOLS[id];
   const fixed = resolveTrap(+id);
+  if (fixed) state.toolDefenses = (state.toolDefenses || 0) + 1;
   if (!fixed) state.tools[id]++;
   const text = fixed ? `${tool.name}：危機解除` : `${tool.name}已備著，遇到對應陷阱會自動擋下`;
   addLog(text);
@@ -564,7 +567,7 @@ function resultData() {
     team: Team.code(Team.get("B")), solved: solvedCount(),
     lastSolveSec: secs(state.lastSolveAt), totalSec: secs(state.settled ? state.settled.at : Date.now()),
     energy: state.energy, aCorrect: state.maxN, toolsUsed: Object.values(state.toolsGot).reduce((a, n) => a + n, 0),
-    trapsHit: state.triggered.length, fixesPaid: state.fixesPaid || 0,
+    trapsHit: state.triggered.length, fixesPaid: state.fixesPaid || 0, toolDefenses: state.toolDefenses || 0,
     aCode: teamCodes()[0] ? Team.code(teamCodes()[0]) + 1 : 0,
     cCode: teamCodes()[2] ? Team.code(teamCodes()[2]) + 1 : 0,
   };
@@ -580,7 +583,7 @@ function settle() {
 }
 function renderSettle() {
   const r = resultData();
-  $("summary").innerHTML = `破解 <b>${r.solved}</b> 題｜最後破解於 <b>${fmtTime(r.lastSolveSec)}</b>｜剩餘 ${r.energy} 次｜分析師答對 ${r.aCorrect} 題｜用了 ${r.toolsUsed} 個工具｜踩到 ${r.trapsHit} 個陷阱｜付費解除 ${r.fixesPaid} 次`;
+  $("summary").innerHTML = `破解 <b>${r.solved}</b> 題｜最後破解於 <b>${fmtTime(r.lastSolveSec)}</b>｜剩餘 ${r.energy} 次｜分析師答對 ${r.aCorrect} 題｜用了 ${r.toolsUsed} 個工具｜踩到 ${r.trapsHit} 個陷阱｜付費解除 ${r.fixesPaid} 次｜工具抵禦 ${r.toolDefenses} 次`;
   $("settleBtn").style.display = state.settled ? "none" : "";
   $("resultOut").style.display = $("resultCopy").style.display = state.settled ? "" : "none";
   if (state.settled) $("resultOut").textContent = state.settled.text;

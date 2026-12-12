@@ -36,8 +36,19 @@
   </section>
 
   <section class="card">
-    <h2>排名規則：破解題數多者優先；題數相同時，最後一次破解越早越前面</h2>
+    <h2>綜合最佳：破解題數 + 剩餘次數 / 100</h2>
     <div style="overflow-x:auto"><table id="table"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>最佳分析師：答對題數最多</h2>
+    <div style="overflow-x:auto"><table id="aTable"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>最佳工程師：靠工具成功抵禦陷阱的次數最多</h2>
+    <p class="hint">工具送到時解除正在作用的陷阱，或先備著、陷阱一來就擋下，都算一次。</p>
+    <div style="overflow-x:auto"><table id="cTable"></table></div>
   </section>
 </main>
 
@@ -88,29 +99,50 @@ function add() {
   setMsg($("msg"), `找到 ${found.length} 個結算碼：新增 ${added} 隊、更新 ${updated} 隊`, "ok");
 }
 
-function render() {
-  const list = Object.values(results).sort((a, b) => b.solved - a.solved || a.lastSolveSec - b.lastSolveSec);
-  $("count").textContent = list.length;
+// 同分同名次；rows 已依分數排好
+function ranked(rows, val) {
   let rank = 0;
-  const rows = list.map((r, i) => {
-    const prev = list[i - 1];
-    if (!prev || prev.solved !== r.solved || prev.lastSolveSec !== r.lastSolveSec) rank = i + 1;  // 同分同名次
-    return `<tr class="${rank <= 3 ? "top" + rank : ""}">
-      <td class="rank">${rank}</td>
-      <td><b>${esc(r.label || r.key)}</b>${r.sender ? `<div class="names">${esc(r.time)} ${esc(r.sender)}</div>` : ""}</td>
-      <td class="num"><b>${r.solved}</b></td>
-      <td class="num">${fmtTime(r.lastSolveSec)}</td>
-      <td class="num">${fmtTime(r.totalSec)}</td>
-      <td class="num">${r.energy}</td>
-      <td class="num">${r.aCorrect}</td>
-      <td class="num">${r.toolsUsed}</td>
-      <td class="num">${r.trapsHit}</td>
-      <td class="num">${r.fixesPaid}</td>
-    </tr>`;
-  }).join("");
-  $("table").innerHTML = `<tr><th>名次</th><th>隊伍（A B C）</th><th class="num">破解</th><th class="num">最後破解</th><th class="num">結算時間</th>
-    <th class="num">剩餘次數</th><th class="num">分析師答對</th><th class="num">工具</th><th class="num">陷阱</th><th class="num">付費解除</th></tr>` +
-    (rows || '<tr><td colspan="10" class="hint">還沒有資料</td></tr>');
+  return rows.map((r, i) => { if (i === 0 || val(rows[i - 1]) !== val(r)) rank = i + 1; return { r, rank }; });
+}
+const topCls = rank => (rank <= 3 ? "top" + rank : "");
+const who = r => (r.sender ? `<div class="names">${esc(r.time)} ${esc(r.sender)}</div>` : "");
+const empty = n => `<tr><td colspan="${n}" class="hint">還沒有資料</td></tr>`;
+// 每個人只留最好的一筆（同一人出現在多隊時）
+function bestPer(list, codeOf, val) {
+  const m = {};
+  list.forEach(r => { const c = codeOf(r); if (c && (!m[c] || val(r) > val(m[c]))) m[c] = r; });
+  return Object.entries(m).map(([code, r]) => ({ ...r, person: code })).sort((a, b) => val(b) - val(a));
+}
+
+// 1. 綜合最佳：破解題數 + 剩餘次數 / 100
+const overall = r => r.solved + r.energy / 100;
+// 2. 最佳分析師：答對題數
+const aName = r => (r.aCode ? Team.name(r.aCode - 1) : "");
+// 3. 最佳工程師：靠工具抵禦陷阱的次數
+const cName = r => (r.cCode ? Team.name(r.cCode - 1) : "");
+
+function render() {
+  const list = Object.values(results).map(r => ({ ...r, toolDefenses: r.toolDefenses || 0 }));
+  $("count").textContent = list.length;
+
+  const all = list.slice().sort((a, b) => overall(b) - overall(a));
+  $("table").innerHTML = `<tr><th>名次</th><th>隊伍（A B C）</th><th class="num">綜合分</th><th class="num">破解</th><th class="num">剩餘次數</th>
+    <th class="num">最後破解</th><th class="num">結算時間</th><th class="num">分析師答對</th><th class="num">工具</th><th class="num">陷阱</th><th class="num">付費解除</th><th class="num">工具抵禦</th></tr>` +
+    (ranked(all, overall).map(({ r, rank }) => `<tr class="${topCls(rank)}">
+      <td class="rank">${rank}</td><td><b>${esc(r.label || r.key)}</b>${who(r)}</td>
+      <td class="num"><b>${overall(r).toFixed(2)}</b></td><td class="num">${r.solved}</td><td class="num">${r.energy}</td>
+      <td class="num">${fmtTime(r.lastSolveSec)}</td><td class="num">${fmtTime(r.totalSec)}</td><td class="num">${r.aCorrect}</td>
+      <td class="num">${r.toolsUsed}</td><td class="num">${r.trapsHit}</td><td class="num">${r.fixesPaid}</td><td class="num">${r.toolDefenses}</td></tr>`).join("") || empty(12));
+
+  const aList = bestPer(list, aName, r => r.aCorrect);
+  $("aTable").innerHTML = `<tr><th>名次</th><th>${ROLES.A.short}</th><th>隊伍（A B C）</th><th class="num">答對題數</th></tr>` +
+    (ranked(aList, r => r.aCorrect).map(({ r, rank }) => `<tr class="${topCls(rank)}">
+      <td class="rank">${rank}</td><td><b>${esc(r.person)}</b></td><td>${esc(r.label || r.key)}</td><td class="num"><b>${r.aCorrect}</b></td></tr>`).join("") || empty(4));
+
+  const cList = bestPer(list, cName, r => r.toolDefenses);
+  $("cTable").innerHTML = `<tr><th>名次</th><th>${ROLES.C.short}</th><th>隊伍（A B C）</th><th class="num">工具抵禦次數</th></tr>` +
+    (ranked(cList, r => r.toolDefenses).map(({ r, rank }) => `<tr class="${topCls(rank)}">
+      <td class="rank">${rank}</td><td><b>${esc(r.person)}</b></td><td>${esc(r.label || r.key)}</td><td class="num"><b>${r.toolDefenses}</b></td></tr>`).join("") || empty(4));
 }
 
 $("addBtn").onclick = add;
