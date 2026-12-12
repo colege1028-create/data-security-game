@@ -91,7 +91,7 @@ function buyType(k) {
 function buyTool(id) {
   const tool = GAME.TOOLS[id];
   if (!pay(tool.cost, $("toolMsg"))) return render();
-  const text = `${Team.get()} ${ROLES.C.short} ${Team.me("C")} → ${ROLES.B.short}：${tool.name} → ${Codec.encodeDefense(Team.code(Team.get()), +id, Team.me("C"))}`;
+  const text = `${Team.get("C")} 工具：${tool.name} → ${Codec.encodeDefense(Team.code(Team.get("C")), +id)}`;
   addLog(text);
   state.lastTool = text;  // 最近一次產生的工具訊息（測試台用）
   $("toolOut").style.display = ""; $("toolOut").textContent = text;

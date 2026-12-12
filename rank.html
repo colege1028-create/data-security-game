@@ -44,7 +44,7 @@
 <script src="./codec.js"></script>
 <script src="./common.js"></script>
 <script>
-const STORE_KEY = "dsg-rank-v1";
+const STORE_KEY = "dsg-rank-v2";
 let results = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(results));
 const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -64,7 +64,9 @@ function parseChat(text, useCutoff) {
     if (h) { time = h[1]; sender = h[2]; }
     for (const [code] of line.matchAll(CODE)) {
       const r = Codec.parse(code);
-      if (!r.error && r.kind === "result") found.push({ ...r, name: Team.name(r.team), time, sender });
+      if (r.error || r.kind !== "result") continue;
+      const codes = [r.aCode ? Team.name(r.aCode - 1) : "", Team.name(r.team), r.cCode ? Team.name(r.cCode - 1) : ""];
+      found.push({ ...r, key: Team.name(r.team), label: Team.label(codes), time, sender });
     }
   }
   return found;
@@ -75,11 +77,11 @@ function add() {
   if (!found.length) return setMsg($("msg"), "沒有找到有效的結算碼", "bad");
   let added = 0, updated = 0;
   found.forEach(r => {
-    const old = results[r.name];
+    const old = results[r.key];
     if (!old) added++;
     else if (r.totalSec >= old.totalSec) updated++;
     else return;
-    results[r.name] = r;
+    results[r.key] = r;
   });
   save(); render();
   $("input").value = "";
@@ -95,7 +97,7 @@ function render() {
     if (!prev || prev.solved !== r.solved || prev.lastSolveSec !== r.lastSolveSec) rank = i + 1;  // 同分同名次
     return `<tr class="${rank <= 3 ? "top" + rank : ""}">
       <td class="rank">${rank}</td>
-      <td><b>${esc(r.name)}</b><div class="names">${r.names.map((n, k) => n ? `${ROLES["ABC"[k]].short} ${esc(n)}` : "").filter(Boolean).join("・")}</div>${r.sender ? `<div class="names">${esc(r.time)} ${esc(r.sender)} 提交</div>` : ""}</td>
+      <td><b>${esc(r.label || r.key)}</b>${r.sender ? `<div class="names">${esc(r.time)} ${esc(r.sender)}</div>` : ""}</td>
       <td class="num"><b>${r.solved}</b></td>
       <td class="num">${fmtTime(r.lastSolveSec)}</td>
       <td class="num">${fmtTime(r.totalSec)}</td>
@@ -106,7 +108,7 @@ function render() {
       <td class="num">${r.fixesPaid}</td>
     </tr>`;
   }).join("");
-  $("table").innerHTML = `<tr><th>名次</th><th>隊伍／隊員</th><th class="num">破解</th><th class="num">最後破解</th><th class="num">結算時間</th>
+  $("table").innerHTML = `<tr><th>名次</th><th>隊伍（A B C）</th><th class="num">破解</th><th class="num">最後破解</th><th class="num">結算時間</th>
     <th class="num">剩餘次數</th><th class="num">分析師答對</th><th class="num">工具</th><th class="num">陷阱</th><th class="num">付費解除</th></tr>` +
     (rows || '<tr><td colspan="10" class="hint">還沒有資料</td></tr>');
 }

@@ -84,7 +84,8 @@ const Codec = (() => {
 
   // 結算碼：依 RESULT_FIELDS 順序寫入 varint，最後接隊員名字（每個名字：UTF-8 長度＋內容）
   // 要加欄位時只能接在 RESULT_FIELDS 最後面，舊代碼缺的欄位會讀成 0
-  const RESULT_FIELDS = ["team", "solved", "lastSolveSec", "totalSec", "energy", "aCorrect", "toolsUsed", "trapsHit", "fixesPaid"];
+  // team = 破譯師代號；aCode、cCode = 分析師、工程師代號＋1（0 表示沒收到過他們的代碼）
+  const RESULT_FIELDS = ["team", "solved", "lastSolveSec", "totalSec", "energy", "aCorrect", "toolsUsed", "trapsHit", "fixesPaid", "aCode", "cCode"];
   function encodeResult(r) {
     const bytes = RESULT_FIELDS.flatMap(k => varint(Math.max(0, Math.round(r[k] || 0))));
     const names = (r.names || []).slice(0, 3);
