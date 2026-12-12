@@ -26,13 +26,15 @@ const GAME = {
     3: { name: "Ransomware", desc: "每進到新的一題都先被鎖 60 秒", tool: 3 },
     4: { name: "病毒", desc: "一鍵解決的價格被遮住", tool: 4 },
   },
-  // 解危工具：C 買，B 輸入。當下有對應陷阱就立刻解除，沒有就備著，遇到時自動擋下。B 也可以付 TRAP_FIX_PAY 次直接解除
+  // 解危工具：C 買，B 輸入。編號 1–4 對應同編號的陷阱種類；UNIVERSAL_TOOL 對任何陷阱都有效。當下有對應陷阱就立刻解除，沒有就備著，遇到時自動擋下。B 也可以付 TRAP_FIX_PAY 次直接解除
   TOOLS: {
     1: { name: "防火牆", cost: 1, desc: "解除 DoS" },
     2: { name: "備份還原", cost: 2, desc: "解除竄改，並把目前這題還原到最近一次被打亂前" },
     3: { name: "解密工具", cost: 2, desc: "解除 Ransomware" },
     4: { name: "防毒軟體", cost: 2, desc: "清除病毒" },
+    5: { name: "萬能防禦", cost: 6, desc: "解除所有正在作用的陷阱；沒有的話備著，擋下下一個任何種類的陷阱" },
   },
+  UNIVERSAL_TOOL: 5,
   // 陷阱位置（題號從 1 起算）與種類；寫死在遊戲裡
   TRAPS: [
     { at: 3, type: 1 }, { at: 6, type: 2 }, { at: 9, type: 4 }, { at: 12, type: 3 },

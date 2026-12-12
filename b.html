@@ -291,12 +291,12 @@ const PUZZLES = TEXTS.map((_, i) => {
 const TY = i => TYPES[PUZZLES[i].type];
 
 // ===== 狀態 =====
-const STORE_KEY = "dsg-b-v5";
+const STORE_KEY = "dsg-b-v6";
 const freshState = () => ({
   energy: GAME.B_START, maxN: 0, current: 0, log: [],
   puzzles: PUZZLES.map((P, i) => ({ st: TY(i).init(P), solved: false, u: [] })),
   toolsGot: {},    // 已收到的工具累計數（工具編號 → 數量）；工具碼帶累計值，只套用多出來的部分
-  tools: { 1: 0, 2: 0, 3: 0, 4: 0 },   // 備著的解危工具
+  tools: Object.fromEntries(Object.keys(GAME.TOOLS).map(id => [id, 0])),   // 備著的解危工具
   triggered: [],   // 已觸發的陷阱（TRAPS 索引）
   dos: false, malware: false,          // 持續中的陷阱（都持續到解除為止）
   tamperOn: false, tamperOps: 0,       // 竄改：作用中每 TAMPER_EVERY 次操作打亂一次目前這題
@@ -428,12 +428,14 @@ function checkTrap() {
     if (activeTraps().includes(t.type)) {
       // 同種陷阱不疊加，也不消耗備著的工具
       text = `第 ${t.at} 題的陷阱「${tt.name}」已在作用中，效果不疊加`;
-    } else if (state.tools[tt.tool] > 0) {
-      state.tools[tt.tool]--;
+    } else if (state.tools[tt.tool] > 0 || state.tools[GAME.UNIVERSAL_TOOL] > 0) {
+      // 先用專用工具，沒有才用萬能防禦
+      const use = state.tools[tt.tool] > 0 ? tt.tool : GAME.UNIVERSAL_TOOL;
+      state.tools[use]--;
       state.toolDefenses = (state.toolDefenses || 0) + 1;
-      text = `第 ${t.at} 題的陷阱「${tt.name}」被備著的${tool.name}擋下`;
+      text = `第 ${t.at} 題的陷阱「${tt.name}」被備著的${GAME.TOOLS[use].name}擋下`;
     } else {
-      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請${ROLES.C.short}買「${tool.name}」，或付次數解除`;
+      text = `第 ${t.at} 題踩到陷阱「${tt.name}」：${tt.desc}。請${ROLES.C.short}買「${tool.name}」或「${GAME.TOOLS[GAME.UNIVERSAL_TOOL].name}」，或付次數解除`;
       if (t.type === 1) state.dos = true;
       if (t.type === 2) { state.tamperOn = true; state.tamperOps = 0; }
       if (t.type === 3) state.ransom = true;
@@ -505,10 +507,11 @@ function payFix(type) {
 // 輸入工具：有對應的陷阱正在作用就解除，否則備著
 function useTool(id, who) {
   const tool = GAME.TOOLS[id];
-  const fixed = resolveTrap(+id);
-  if (fixed) state.toolDefenses = (state.toolDefenses || 0) + 1;
-  if (!fixed) state.tools[id]++;
-  const text = fixed ? `${tool.name}：危機解除` : `${tool.name}已備著，遇到對應陷阱會自動擋下`;
+  // 萬能防禦一次解除所有作用中的陷阱，解除幾個算幾次抵禦；專用工具只解除同編號的陷阱
+  const fixedN = +id === GAME.UNIVERSAL_TOOL ? activeTraps().filter(type => resolveTrap(type)).length : (resolveTrap(+id) ? 1 : 0);
+  state.toolDefenses = (state.toolDefenses || 0) + fixedN;
+  if (!fixedN) state.tools[id] = (state.tools[id] || 0) + 1;
+  const text = fixedN ? `${tool.name}：解除 ${fixedN} 個陷阱` : `${tool.name}已備著，遇到${+id === GAME.UNIVERSAL_TOOL ? "任何" : "對應"}陷阱會自動擋下`;
   addLog(text);
   return text;
 }
@@ -614,7 +617,7 @@ function render() {
       extra = `<div class="meter ${left <= 5 ? "danger" : ""}">${Array.from({ length: GAME.TAMPER_EVERY }, (_, n) => `<i class="${n < used ? "on" : ""}"></i>`).join("")}</div>
         <small>格子填滿就打亂題目：還剩 <b>${left}</b> 次操作</small><br>`;
     }
-    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra ? "<br>" + extra : "<br>"}需要道具：<b>${GAME.TOOLS[t.tool].name}</b>（請${ROLES.C.title}購買）</span>
+    rows.push(`<div class="trap-row"><span>⚠ <b>${t.name}</b>：${t.desc}${extra ? "<br>" + extra : "<br>"}需要道具：<b>${GAME.TOOLS[t.tool].name}</b>或<b>${GAME.TOOLS[GAME.UNIVERSAL_TOOL].name}</b>（請${ROLES.C.title}購買）</span>
       <button class="ghost" data-fix="${type}" ${state.energy < fixCost(type) ? "disabled" : ""}>付 ${fixCost(type)} 次解除</button></div>`);
   });
   $("alert").style.display = rows.length ? "" : "none";
