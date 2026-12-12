@@ -207,6 +207,7 @@ const TYPES = {
 
   log: {
     name: "Log 分析", intro: "伺服器被入侵了。看紀錄找出攻擊者的 IP；用篩選縮小範圍，篩到只剩攻擊者就算破解。", placeholder: "輸入攻擊者 IP",
+    stepCost: () => GAME.LOG_STEP,
     FILTERS: [
       { label: "只看 FAIL", ok: l => l.res === "FAIL" },
       { label: "只看 admin", ok: l => l.user === "admin" },
@@ -316,10 +317,11 @@ const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 // ===== 計價 =====
 // DoS 作用中，所有操作的代價乘上 DOS_MULT
 const mult = () => (state.dos ? GAME.DOS_MULT : 1);
-const stepCost = () => GAME.COST_STEP * mult();
+// 每步代價依題型：Log 每切一次篩選較貴；一鍵解決也照每步代價計算
+const stepCost = (i = state.current) => (TY(i).stepCost ? TY(i).stepCost() : GAME.COST_STEP) * mult();
 const undoCost = () => GAME.COST_UNDO * mult();
 const wrongCost = () => GAME.COST_WRONG * mult();
-const oneClickCost = i => steps(i) * GAME.ONE_CLICK_MULT * mult();
+const oneClickCost = i => steps(i) * stepCost(i) * GAME.ONE_CLICK_MULT;
 // 付費解除：DoS 作用中，解除其他陷阱也要乘上倍數；解除 DoS 本身不加倍
 const fixCost = type => GAME.TRAP_FIX_PAY * (type === 1 ? 1 : mult());
 const steps = i => TY(i).steps(PUZZLES[i], state.puzzles[i].st);
@@ -633,7 +635,7 @@ function render() {
   $("knobs").classList.toggle("two", ks.length > 3);
   $("knobs").innerHTML = ks.map((k, n) => {
     const free = k.cost === 0;
-    return `<button class="ghost" data-k="${n}" ${k.disabled || (!free && state.energy < stepCost()) ? "disabled" : ""}>${k.label}${!free && mult() > 1 ? `（${stepCost()}）` : ""}</button>`;
+    return `<button class="ghost" data-k="${n}" ${k.disabled || (!free && state.energy < stepCost()) ? "disabled" : ""}>${k.label}${!free && stepCost() > 1 ? `（${stepCost()}）` : ""}</button>`;
   }).join("");
   $("answerInput").placeholder = T.placeholder;
   $("submitBtn").disabled = state.energy < wrongCost();

@@ -13,6 +13,7 @@ const GAME = {
   B_PER_CORRECT: 20,   // A 答對一題，B 得到的互動次數
   C_CORRECT_PER_POINT: 2,   // C 每答對幾題得到 1 行動點
   COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 5, COST_UNDO: 3,
+  LOG_STEP: 5,         // Log 分析每切一次篩選的代價（其他題型每步 COST_STEP）
   RANSOM_SECONDS: 60,
   TRAP_FIX_PAY: 100,   // 每種陷阱都能付這麼多互動次數直接解除
   DOS_MULT: 3,         // DoS 作用中，B 所有操作的代價倍數
