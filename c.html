@@ -32,7 +32,7 @@
     <!-- 查詢按鈕固定在最上面，清單變長也不會移動 -->
     <div class="row" style="margin-top:0"><button id="intelBtn" class="ghost">查下一個陷阱的種類</button></div>
     <div id="intelMsg" class="msg"></div>
-    <p id="intelHint" class="hint" style="display:none">點一下陷阱就買它的工具，買過的會從清單消失。位置要問破譯師（進度條上的紅線）。</p>
+    <p id="intelHint" class="hint" style="display:none">點一下陷阱就買它的工具。買過的專用工具（不含萬能防禦）會依序抵掉同種陷阱，抵掉的從清單消失，查情報也會跳過。位置要問破譯師（進度條上的紅線）。</p>
     <div id="intelList" class="chips"></div>
   </section>
 
@@ -74,7 +74,7 @@ const STORE_KEY = "dsg-c-v9";
 $("roleTitle").textContent = document.title = roleTitle("C");
 // C 和 A 用同一套題目、同樣順序，方便討論
 const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, correct: 0, bonus: 0, spent: 0,
-  intelN: 0, log: [], bought: {}, lastTool: null, chipBought: [] });
+  intelN: 0, log: [], bought: {}, lastTool: null });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 const ap = () => Math.floor(state.correct / GAME.C_CORRECT_PER_POINT) + state.bonus - state.spent;
@@ -89,10 +89,25 @@ function addLog(text) {
 }
 
 // ===== 情報 =====
-// 依陷阱順序一個一個查種類，不告知在第幾題
+// 依庫存推算：陷阱依序對上買過的專用工具，同種的工具買幾個就抵掉最前面幾個同種陷阱；萬能防禦不參與
+function covered() {
+  const left = { ...state.bought }, set = new Set();
+  GAME.TRAPS.forEach((t, k) => {
+    const id = GAME.TRAP_TYPES[t.type].tool;
+    if (left[id] > 0) { left[id]--; set.add(k); }
+  });
+  return set;
+}
+// 下一個還沒被庫存抵掉、也還沒查過的陷阱；沒有就回傳 -1
+function nextIntel(cov = covered()) {
+  for (let k = state.intelN; k < GAME.TRAPS.length; k++) if (!cov.has(k)) return k;
+  return -1;
+}
+// 依陷阱順序查種類，跳過已被庫存抵掉的，不告知在第幾題
 function buyIntel() {
-  if (state.intelN >= GAME.TRAPS.length || !pay(GAME.INTEL_COST, $("intelMsg"))) return render();
-  const k = state.intelN++, tt = GAME.TRAP_TYPES[GAME.TRAPS[k].type];
+  if (nextIntel() < 0 || !pay(GAME.INTEL_COST, $("intelMsg"))) return render();
+  const k = nextIntel(); state.intelN = k + 1;
+  const tt = GAME.TRAP_TYPES[GAME.TRAPS[k].type];
   setMsg($("intelMsg"), `第 ${k + 1} 個陷阱是「${tt.name}」，對應工具：${GAME.TOOLS[tt.tool].name}`, "ok");
   save(); render();
 }
@@ -102,12 +117,11 @@ function buyIntel() {
 const toolIds = () => Object.keys(GAME.TOOLS).map(Number).sort((a, b) => a - b);
 // 只輸出代碼本身，不加說明文字
 const toolMessage = () => Codec.encodeTools(Team.code(Team.get("C")), toolIds().map(id => state.bought[id] || 0));
-// k = 從情報標籤點的陷阱編號（標籤會劃掉）；從工具清單買時省略
-function buyTool(id, k) {
-  const tool = GAME.TOOLS[id], msgEl = k === undefined ? $("toolMsg") : $("intelMsg");
+// fromIntel：從情報清單點的，訊息顯示在情報區
+function buyTool(id, fromIntel) {
+  const tool = GAME.TOOLS[id], msgEl = fromIntel ? $("intelMsg") : $("toolMsg");
   if (!pay(tool.cost, msgEl)) return render();
   state.bought[id] = (state.bought[id] || 0) + 1;
-  if (k !== undefined) state.chipBought = [...(state.chipBought || []), k];
   state.lastTool = toolMessage();  // 最新的同步訊息（也給測試台用）
   addLog(`買了「${tool.name}」：${state.lastTool}`);
   setMsg(msgEl, `買了「${tool.name}」，到下方複製代碼傳給${ROLES.B.short}`, "ok");
@@ -119,15 +133,15 @@ function render() {
   $("perCorrect").textContent = GAME.C_CORRECT_PER_POINT;
   $("correctCount").textContent = state.correct;
 
-  const done = state.chipBought || [];
-  // 已買過工具的陷阱直接從清單消失；編號維持陷阱的順序
-  const chips = GAME.TRAPS.slice(0, state.intelN).map((t, k) => ({ t, k })).filter(({ k }) => !done.includes(k));
+  // 已被庫存抵掉的陷阱從清單消失；編號維持陷阱的順序
+  const cov = covered();
+  const chips = GAME.TRAPS.slice(0, state.intelN).map((t, k) => ({ t, k })).filter(({ k }) => !cov.has(k));
   $("intelList").innerHTML = chips.map(({ t, k }) => {
     const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool];
     return `<button class="chip" data-k="${k}" ${ap() < tool.cost ? "disabled" : ""} title="買「${tool.name}」"><b>${k + 1}</b>${tt.name}<small>${tool.cost} 點</small></button>`;
   }).join("") || `<span class="hint">${state.intelN ? "查到的陷阱都買好工具了。" : "還沒查到任何陷阱。"}</span>`;
   $("intelHint").style.display = state.intelN ? "" : "none";
-  const allKnown = state.intelN >= GAME.TRAPS.length;
+  const allKnown = nextIntel(cov) < 0;
   $("intelBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱的種類（${GAME.INTEL_COST} 點）`;
   $("intelBtn").disabled = allKnown || ap() < GAME.INTEL_COST;
 
@@ -142,7 +156,7 @@ function render() {
 $("toolList").onclick = e => { const b = e.target.closest("button[data-id]"); if (b) buyTool(b.dataset.id); };
 $("intelList").onclick = e => {
   const b = e.target.closest("button[data-k]");
-  if (b) { const k = +b.dataset.k; buyTool(GAME.TRAP_TYPES[GAME.TRAPS[k].type].tool, k); }
+  if (b) { const k = +b.dataset.k; buyTool(GAME.TRAP_TYPES[GAME.TRAPS[k].type].tool, true); }
 };
 $("intelBtn").onclick = buyIntel;
 $("toolCopy").onclick = () => copyText(state.lastTool, $("copyMsg"));
