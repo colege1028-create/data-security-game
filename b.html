@@ -292,7 +292,7 @@ const PUZZLES = TEXTS.map((_, i) => {
 const TY = i => TYPES[PUZZLES[i].type];
 
 // ===== 狀態 =====
-const STORE_KEY = "dsg-b-v9";
+const STORE_KEY = "dsg-b-v10";
 const freshState = () => ({
   energy: GAME.B_START, maxN: 0, current: 0, log: [],
   puzzles: PUZZLES.map((P, i) => ({ st: TY(i).init(P), solved: false, u: [] })),
@@ -543,7 +543,7 @@ function redeem() {
   const nTools = Object.keys(GAME.TOOLS).length;
   const r = Codec.extract(text, r => r.kind === "score" ||
     (r.kind === "tools" && r.team < 78 && r.counts.length === nTools && r.counts.every(c => c <= 99)));
-  if (!r) return setMsg($("redeemMsg"), "找不到有效的代碼", "bad");
+  if (!r) return setMsg($("redeemMsg"), Codec.explain(text) || "找不到有效的代碼", "bad");
 
   if (r.kind === "score") {
     // 綁定分析師：收到第一位分析師的送分後就鎖定，其他人的送分一律拒收

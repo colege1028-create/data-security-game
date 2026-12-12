@@ -61,7 +61,6 @@ const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(results));
 const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 const CUTOFF_MARK = "截止線";   // 主持人在群組貼出含這三個字的訊息，之後的結算碼一律不算
-const CODE = /[A-Za-z0-9_-]{16,}/g;            // 結算碼至少 16 個字元
 const CHAT_HEAD = /^(\d{1,2}:\d{2})\s+(\S+)/;   // LINE 行首「20:09 名字-系級」，用來標示提交者
 
 // 從整段文字抓出有效的結算碼，其他內容一律略過
@@ -73,9 +72,7 @@ function parseChat(text, useCutoff) {
   for (const line of body.split(/\r?\n/)) {
     const h = line.match(CHAT_HEAD);
     if (h) { time = h[1]; sender = h[2]; }
-    for (const [code] of line.matchAll(CODE)) {
-      const r = Codec.parse(code);
-      if (r.error || r.kind !== "result") continue;
+    for (const r of Codec.extractAll(line, r => r.kind === "result")) {
       const codes = [r.aCode ? Team.name(r.aCode - 1) : "", Team.name(r.team), r.cCode ? Team.name(r.cCode - 1) : ""];
       found.push({ ...r, key: Team.name(r.team), label: Team.label(codes), time, sender });
     }
