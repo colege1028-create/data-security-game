@@ -522,10 +522,13 @@ function redeem() {
   if (!r) return setMsg($("redeemMsg"), "找不到有效的代碼", "bad");
 
   if (r.kind === "score") {
+    // 綁定分析師：收到第一位分析師的送分後就鎖定，其他人的送分一律拒收
+    const boundA = (state.members || {}).A;
+    if (boundA && r.who !== boundA) return setMsg($("redeemMsg"), `這是 ${r.who} 的送分；你的${ROLES.A.short}已綁定為 ${boundA}，不能收`, "bad");
     if (r.n <= state.maxN) return setMsg($("redeemMsg"), `已經收過了（${ROLES.A.short}累計 ${r.n} 題，你已收到 ${state.maxN} 題）`, "bad");
     const gain = (r.n - state.maxN) * GAME.B_PER_CORRECT;
     state.energy += gain; state.maxN = r.n;
-    if (Team.valid(r.who)) state.members = { ...(state.members || {}), A: r.who };  // 送分碼帶分析師代號
+    state.members = { ...(state.members || {}), A: r.who };  // 第一次收到時綁定（送分碼一定帶分析師代號）
     addLog(`收分 +${gain}（${r.who || "?"}，累計 ${r.n} 題）`);
     setMsg($("redeemMsg"), `+${gain} 次互動（累計答對 ${r.n} 題）`, "ok");
   } else if (r.kind === "tools") {
