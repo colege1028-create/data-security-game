@@ -1,189 +1,139 @@
 // 代碼編碼／解碼：A、B、C 共用。
-// 代碼以英文單字顯示：每個 byte 對應 WORDS 裡的一個單字（256 個），單字之間用空白分隔；輸入不分大小寫。
-// 位元組格式：[header, ...payload, check1, check2]
-//   header：ver 2 bit、type 4 bit、保留 2 bit；payload：數值用 varint；check：header＋payload 的 CRC-16（2 個字），打錯字就對不上
-//   全部和固定的 keystream 做 XOR，讓相近的數值也會變成很不一樣的單字
+// 代碼一律是「固定長度的大寫英文字母」：送分碼 8 個、工具碼 12 個、結算碼 28 個。輸入不分大小寫，中間夾空格也可以。
+// 位元格式：[檢查碼][類型 2 bit][各欄位（固定 bit 數）]，整串和固定的 keystream 做 XOR，再換成 26 進位的字母。
+//   檢查碼用滿剩下的容量（CRC-32 取前幾 bit，至少 16 bit），放在最前面，數值差一點代碼也會差很多。
+//   打錯任何一個字母，檢查碼就對不上；長度本身也區分代碼種類。
 const Codec = (() => {
-  const WORDS = [
-    "apple", "arrow", "atom", "baby", "bacon", "badge", "bag", "ball", "banana", "band", "bank", "barn",
-    "bath", "beach", "bean", "bed", "bell", "belt", "bench", "berry", "bike", "bird", "boat", "bone", "book",
-    "boot", "bottle", "bowl", "box", "boy", "bread", "brick", "bridge", "brush", "bus", "butter", "cake",
-    "camel", "camera", "candy", "cap", "car", "card", "carrot", "cat", "chair", "cheese", "cherry", "chess",
-    "circle", "city", "clock", "cloud", "coat", "coffee", "coin", "comet", "cookie", "corn", "cow", "crab",
-    "crown", "cup", "desk", "dice", "dinner", "dog", "doll", "door", "dragon", "dream", "drum", "duck",
-    "eagle", "earth", "egg", "engine", "eye", "face", "farm", "fence", "field", "finger", "fish", "flag",
-    "flute", "fog", "forest", "fork", "fox", "frog", "fruit", "garden", "ghost", "gift", "glass", "glove",
-    "goat", "gold", "grape", "grass", "guitar", "hammer", "hand", "hat", "heart", "hill", "honey", "horse",
-    "house", "island", "jacket", "jam", "jar", "jelly", "juice", "kettle", "king", "kite", "kitten", "knife",
-    "ladder", "lake", "lamp", "leaf", "lemon", "lion", "lizard", "magnet", "mango", "map", "maple", "marble",
-    "melon", "milk", "mirror", "monkey", "moon", "mouse", "mud", "music", "nest", "net", "noodle", "nose",
-    "ocean", "olive", "onion", "orange", "owl", "panda", "paper", "park", "parrot", "peach", "pencil",
-    "pepper", "piano", "pie", "pig", "pillow", "pilot", "pizza", "planet", "plant", "plate", "pocket",
-    "pony", "potato", "pumpkin", "puzzle", "queen", "rabbit", "radio", "rain", "rainbow", "river", "road",
-    "robot", "rock", "rocket", "rope", "ruler", "salad", "salt", "sand", "scarf", "school", "seed", "shark",
-    "sheep", "shell", "ship", "shirt", "shoe", "silver", "skate", "sky", "snail", "snake", "snow", "soap",
-    "sock", "sofa", "soup", "spider", "spoon", "star", "stone", "storm", "sugar", "swan", "table", "taxi",
-    "tent", "tiger", "toast", "tomato", "tooth", "tower", "train", "tree", "truck", "tulip", "turtle",
-    "valley", "violin", "wagon", "wall", "watch", "water", "whale", "wheel", "window", "wolf", "wood",
-    "worm", "yogurt", "zebra", "zoo", "anchor", "apron", "basket", "blanket", "button", "candle", "canoe",
-    "cactus", "castle", "chalk", "cliff", "cotton", "daisy", "eraser", "falcon", "ferry"
-  ];
-  const INDEX = new Map(WORDS.map((w, i) => [w, i]));
+  const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const KEY = [0x3a, 0x91, 0x5c, 0xe7, 0x12, 0xb4, 0x6f, 0x08, 0xd3, 0x47, 0xa9, 0x2e, 0x7b, 0xc5, 0x60, 0x9d];
-  const VERSION = 2;
-  const TYPE = { SCORE: 0, ATTACK: 1, TRADE: 2, PHASE: 3, DEFENSE: 4, RESULT: 5, TOOLS: 6 };
-  const MAX_WORDS = 40;
-  const ks = i => KEY[i & 15] ^ ((i * 17 + 0x5a) & 255);
+  const TYPE = { SCORE: 0, TOOLS: 1, RESULT: 2 };
+  // 欄位：[名稱, bit 數]；超過上限的數值會被截在上限
+  // 代號（A1–Z3）用數字表示：A1 = 0、A2 = 1 … Z3 = 77
+  const SPECS = [
+    { kind: "score", type: TYPE.SCORE, len: 8, fields: [["who", 7], ["n", 10]] },
+    { kind: "tools", type: TYPE.TOOLS, len: 12, fields: [["team", 7], ["c1", 6], ["c2", 6], ["c3", 6], ["c4", 6], ["c5", 6]] },
+    // team = 破譯師代號；aCode、cCode = 分析師、工程師代號＋1（0 表示沒收到過）；toolDefenses = 靠工具抵禦陷阱的次數
+    { kind: "result", type: TYPE.RESULT, len: 28, fields: [["team", 7], ["solved", 7], ["lastSolveSec", 13], ["totalSec", 13], ["energy", 15],
+      ["aCorrect", 10], ["toolsUsed", 9], ["trapsHit", 7], ["fixesPaid", 7], ["aCode", 7], ["cCode", 7], ["toolDefenses", 7]] },
+  ];
+  const LENS = [...new Set(SPECS.map(s => s.len))].sort((a, b) => b - a);
+  const ks = i => (KEY[(i >> 3) & 15] >> (i & 7)) & 1 ^ ((i * 7) >> 2) & 1;
 
-  function varint(n) {
+  function check(bits, n) {   // CRC-32（逐 bit），取前 n bit
+    let c = 0xffffffff;
+    for (const b of bits) { const top = (c >>> 31) & 1; c = (c << 1) >>> 0; if (top ^ b) c = (c ^ 0x04c11db7) >>> 0; }
+    return Array.from({ length: n }, (_, k) => (c >>> (31 - k)) & 1);
+  }
+  const toBits = (v, n) => Array.from({ length: n }, (_, k) => Math.floor(v / 2 ** (n - 1 - k)) & 1);
+  const fromBits = bits => bits.reduce((a, b) => a * 2 + b, 0);
+
+  // bit 陣列 ↔ 固定長度的 26 進位字母（大數用 byte 陣列做長除法，不需要 BigInt）
+  function bitsToLetters(bits, len) {
+    const pad = (8 - bits.length % 8) % 8, all = [...Array(pad).fill(0), ...bits];
+    let num = []; for (let i = 0; i < all.length; i += 8) num.push(fromBits(all.slice(i, i + 8)));
     const out = [];
-    do {
-      const b = n % 128;
-      n = Math.floor(n / 128);
-      out.push(n ? b | 128 : b);
-    } while (n);
-    return out;
+    for (let k = 0; k < len; k++) {
+      let r = 0; num = num.map(b => { const cur = r * 256 + b; r = cur % 26; return Math.floor(cur / 26); });
+      out.push(ABC[r]);
+    }
+    return out.reverse().join("");
   }
-  function readVarint(bytes, pos) {
-    let n = 0, mul = 1, b;
-    do {
-      if (pos >= bytes.length) return null;
-      b = bytes[pos++];
-      n += (b & 127) * mul;
-      mul *= 128;
-    } while (b & 128);
-    return { value: n, pos };
+  function lettersToBits(s, nbits) {
+    let num = [0];
+    for (const ch of s) {
+      let carry = ABC.indexOf(ch);
+      for (let i = num.length - 1; i >= 0; i--) { const cur = num[i] * 26 + carry; num[i] = cur & 255; carry = cur >> 8; }
+      while (carry) { num.unshift(carry & 255); carry >>= 8; }
+    }
+    const bits = num.flatMap(b => toBits(b, 8));
+    const extra = bits.length - nbits;
+    if (extra > 0 && bits.slice(0, extra).some(b => b)) return null;   // 超出範圍：不是有效代碼
+    return extra >= 0 ? bits.slice(extra) : [...Array(-extra).fill(0), ...bits];
   }
-  function crc16(bytes) {   // CRC-16/CCITT
-    let c = 0xffff;
-    for (const b of bytes) { c ^= b << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; }
-    return [c >> 8, c & 255];
-  }
+  const dataBits = spec => 2 + spec.fields.reduce((a, f) => a + f[1], 0);
+  const nbitsOf = spec => Math.floor(spec.len * Math.log2(26));   // 用滿字母能裝的 bit 數
+  const checkBits = spec => nbitsOf(spec) - dataBits(spec);       // 每種代碼都至少 16 bit
 
-  function encode(type, payload) {
-    const body = [(VERSION << 6) | (type << 2), ...payload];
-    return [...body, ...crc16(body)].map((b, i) => WORDS[b ^ ks(i)]).join(" ");
+  function encodeSpec(spec, values) {
+    const body = [...toBits(spec.type, 2), ...spec.fields.flatMap(([k, n]) => toBits(Math.min(2 ** n - 1, Math.max(0, Math.round(values[k] || 0))), n))];
+    const bits = [...check(body, checkBits(spec)), ...body].map((b, i) => b ^ ks(i));
+    return bitsToLetters(bits, spec.len);
   }
-  // words：單字陣列（已轉小寫）
-  function decodeWords(words) {
-    if (words.length < 4) return { error: "代碼太短" };
-    const raw = words.map(w => INDEX.get(w));
-    if (raw.some(b => b === undefined)) return { error: "代碼裡有不認得的單字" };
-    const b = raw.map((x, i) => x ^ ks(i)), body = b.slice(0, -2), c = crc16(body);
-    if (c[0] !== b[b.length - 2] || c[1] !== b[b.length - 1]) return { error: "代碼有打錯的單字" };
-    if (body[0] >> 6 !== VERSION) return { error: "代碼版本不符，請重新整理網頁" };
-    return { type: (body[0] >> 2) & 15, payload: body.slice(1) };
+  function decodeSpec(spec, s) {
+    const raw = lettersToBits(s, nbitsOf(spec));
+    if (!raw) return null;
+    const bits = raw.map((b, i) => b ^ ks(i)), k = checkBits(spec), body = bits.slice(k);
+    if (check(body, k).join("") !== bits.slice(0, k).join("")) return null;
+    if (fromBits(body.slice(0, 2)) !== spec.type) return null;
+    const r = { kind: spec.kind }; let pos = 2;
+    for (const [k, n] of spec.fields) { r[k] = fromBits(body.slice(pos, pos + n)); pos += n; }
+    return r;
   }
-  const tokens = text => String(text).toLowerCase().match(/[a-z]+/g) || [];
-  const decode = text => decodeWords(tokens(text));
-
-  // 代號（A1–Z3）和數字互轉：A1 = 0、A2 = 1 … Z3 = 77
-  const whoCode = s => (/^[A-Z][1-3]$/.test(s) ? (s.charCodeAt(0) - 65) * 3 + (+s[1] - 1) : 255);
+  const SPEC = kind => SPECS.find(s => s.kind === kind);
+  const whoCode = s => (/^[A-Z][1-3]$/.test(s) ? (s.charCodeAt(0) - 65) * 3 + (+s[1] - 1) : 127);
   const whoName = n => String.fromCharCode(65 + Math.floor(n / 3)) + (n % 3 + 1);
 
-  // 送分碼：[分析師代號, 累計題數 varint]
-  const encodeScore = (n, who = "") => encode(TYPE.SCORE, [whoCode(who), ...varint(n)]);
+  const encodeScore = (n, who = "") => encodeSpec(SPEC("score"), { who: whoCode(who), n });
+  const encodeTools = (team, counts) => encodeSpec(SPEC("tools"), { team, ...Object.fromEntries(counts.map((c, i) => ["c" + (i + 1), c])) });
+  const encodeResult = r => encodeSpec(SPEC("result"), r);
 
-  // 工具同步碼：[工程師代號, 工具 1…n 的累計購買數（varint）]；破譯師只套用比上次多出來的部分
-  const encodeTools = (team, counts) => encode(TYPE.TOOLS, [team & 255, ...counts.flatMap(c => varint(c))]);
-  function decodeTools(p) {
-    if (p.length < 2 || p[0] > 77) return { error: "代碼不完整" };
-    let pos = 1; const counts = [];
-    while (pos < p.length) {
-      const v = readVarint(p, pos);
-      if (!v) return { error: "代碼不完整" };
-      counts.push(v.value); pos = v.pos;
-    }
-    return { kind: "tools", team: p[0], counts };
-  }
-
-  // 結算碼：[欄位數, 依 RESULT_FIELDS 順序的 varint…]
-  // 要加欄位時只能接在 RESULT_FIELDS 最後面，舊代碼缺的欄位會讀成 0
-  // team = 破譯師代號；aCode、cCode = 分析師、工程師代號＋1（0 表示沒收到過他們的代碼）
-  // toolDefenses = 靠工程師的工具抵禦陷阱的次數（解除作用中的陷阱，或預先拆除）
-  const RESULT_FIELDS = ["team", "solved", "lastSolveSec", "totalSec", "energy", "aCorrect", "toolsUsed", "trapsHit", "fixesPaid", "aCode", "cCode", "toolDefenses"];
-  const encodeResult = r => encode(TYPE.RESULT, [RESULT_FIELDS.length, ...RESULT_FIELDS.flatMap(k => varint(Math.max(0, Math.round(r[k] || 0))))]);
-  function decodeResult(p) {
-    let pos = 1;
-    const n = p[0];
-    if (!n || n > 32) return { error: "不是結算碼" };
-    const r = {};
-    for (let i = 0; i < n; i++) {
-      const v = readVarint(p, pos);
-      if (!v) return { error: "結算碼不完整" };
-      if (i < RESULT_FIELDS.length) r[RESULT_FIELDS[i]] = v.value;
-      pos = v.pos;
-    }
-    if (pos !== p.length) return { error: "不是結算碼" };
-    RESULT_FIELDS.forEach(k => { if (r[k] === undefined) r[k] = 0; });
-    return { kind: "result", names: [], ...r };
-  }
-
-  // 解析一個代碼（字串或單字陣列）
+  // 解析一個代碼（只含字母，大小寫皆可）
   function parse(code) {
-    const r = Array.isArray(code) ? decodeWords(code) : decode(code);
-    if (r.error) return r;
-    const p = r.payload;
-    if (r.type === TYPE.SCORE) {
-      if (p.length < 2 || p[0] > 77) return { error: "代碼不完整" };
-      const v = readVarint(p, 1);
-      if (!v || v.pos !== p.length) return { error: "代碼不完整" };
-      return { kind: "score", n: v.value, who: whoName(p[0]) };
-    }
-    if (r.type === TYPE.RESULT) return p.length ? decodeResult(p) : { error: "代碼不完整" };
-    if (r.type === TYPE.TOOLS) return decodeTools(p);
-    return { error: "目前不支援這種代碼，請重新整理網頁" };
+    const s = String(code).toUpperCase().replace(/[^A-Z]/g, "");
+    const spec = SPECS.find(x => x.len === s.length);
+    if (!spec) return { error: `代碼長度不對（送分碼 ${SPEC("score").len} 個字母、工具碼 ${SPEC("tools").len} 個字母）` };
+    const r = decodeSpec(spec, s);
+    if (!r) return { error: "代碼有打錯的字母" };
+    if (r.kind === "score") return r.who > 77 ? { error: "代碼有打錯的字母" } : { kind: "score", n: r.n, who: whoName(r.who) };
+    if (r.kind === "tools") return r.team > 77 ? { error: "代碼有打錯的字母" } : { kind: "tools", team: r.team, counts: [r.c1, r.c2, r.c3, r.c4, r.c5] };
+    return { ...r, names: [] };
   }
 
-  // 把整段文字切成「連續的代碼單字」：不在字表裡的字會切斷
+  // 一段文字裡的「連續字母」：原文切一次，再把空白拿掉切一次（容許手打時中間加空格）
   function runs(text) {
-    const out = []; let cur = [];
-    for (const t of tokens(text)) {
-      if (INDEX.has(t)) cur.push(t);
-      else { if (cur.length) out.push(cur); cur = []; }
-    }
-    if (cur.length) out.push(cur);
-    return out;
+    const t = String(text).toUpperCase();
+    const a = t.match(/[A-Z]+/g) || [], b = t.replace(/\s+/g, "").match(/[A-Z]+/g) || [];
+    return [...new Set([...a, ...b])].filter(r => r.length >= LENS[LENS.length - 1]);
   }
-  // 從貼上的整段訊息找出有效代碼：只要訊息裡「包含」代碼就行，不分大小寫。
-  // 從最後面往前找；同一段裡先試最長的。accept(r) 可再篩選要哪種代碼。
+  // 從貼上的整段訊息找出有效代碼：只要訊息裡「包含」代碼就行，前後黏著其他字也找得到，不分大小寫。
+  // 從最後面往前找；長的代碼優先。accept(r) 可再篩選要哪種代碼。
   function extract(text, accept = () => true) {
     for (const run of runs(text).reverse()) {
-      for (let len = Math.min(run.length, MAX_WORDS); len >= 4; len--) {
-        for (let i = run.length - len; i >= 0; i--) {
-          const w = run.slice(i, i + len), r = parse(w);
-          if (!r.error && accept(r)) return { code: w.join(" "), ...r };
+      for (const L of LENS) {
+        for (let i = run.length - L; i >= 0; i--) {
+          const s = run.slice(i, i + L), r = parse(s);
+          if (!r.error && accept(r)) return { code: s, ...r };
         }
       }
     }
     return null;
   }
-  // 找不到有效代碼時，說明最後一段單字哪裡不對（例如打錯字）；沒有像代碼的內容就回傳空字串
-  function explain(text) {
-    const tail = tokens(text).slice(-MAX_WORDS);
-    const unknown = tail.filter(t => !INDEX.has(t));
-    const run = runs(text).filter(r => r.length >= 4).pop();
-    if (run) { const r = parse(run); if (r.error) return r.error + (unknown.length ? `（看不懂：${unknown.slice(-3).join("、")}）` : ""); }
-    return unknown.length && tail.length >= 4 ? `代碼裡有不認得的單字：${unknown.slice(-3).join("、")}` : "";
-  }
-
   // 找出所有有效代碼（排行榜一次貼整段群組紀錄用），依出現順序
   function extractAll(text, accept = () => true) {
-    const found = [];
-    for (const run of runs(text)) {
+    const found = [], t = String(text).toUpperCase().match(/[A-Z]+/g) || [];
+    for (const run of t) {
       for (let i = 0; i < run.length;) {
         let hit = null;
-        for (let len = Math.min(run.length - i, MAX_WORDS); len >= 4 && !hit; len--) {
-          const w = run.slice(i, i + len), r = parse(w);
-          if (!r.error && accept(r)) hit = { code: w.join(" "), len, ...r };
+        for (const L of LENS) {
+          if (i + L > run.length) continue;
+          const s = run.slice(i, i + L), r = parse(s);
+          if (!r.error && accept(r)) { hit = { code: s, len: L, ...r }; break; }
         }
         if (hit) { found.push(hit); i += hit.len; } else i++;
       }
     }
     return found;
   }
+  // 找不到有效代碼時說明原因（打錯字或長度不對）；看起來不像代碼就回傳空字串
+  function explain(text) {
+    const t = String(text).toUpperCase(), all = [...(t.match(/[A-Z]+/g) || []), ...(t.replace(/\s+/g, "").match(/[A-Z]+/g) || [])];
+    const run = all.sort((a, b) => a.length - b.length).pop();
+    if (!run || run.length < 6) return "";
+    if (LENS.includes(run.length)) return "代碼有打錯的字母";
+    return `代碼長度不對（送分碼 ${SPEC("score").len} 個字母、工具碼 ${SPEC("tools").len} 個字母）`;
+  }
 
-  return { TYPE, WORDS, encode, decode, encodeScore, encodeTools, encodeResult, parse, extract, extractAll, explain, varint, readVarint };
+  return { TYPE, SPECS, encodeScore, encodeTools, encodeResult, parse, extract, extractAll, explain };
 })();
 
 if (typeof module !== "undefined") module.exports = Codec;
