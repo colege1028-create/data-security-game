@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代碼產生器</title>
+<link rel="stylesheet" href="./style.css">
+<style>
+  table.io { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+  table.io th, table.io td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  table.io th { background: #f1f4fb; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 12px; background: #f1f4fb; padding: 1px 4px; border-radius: 4px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid label { font-size: 13px; color: var(--muted); }
+  .grid input { margin-top: 2px; }
+  pre.out { white-space: pre-wrap; font-size: 13px; background: #f1f4fb; padding: 10px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<header><h1>代碼產生器</h1></header>
+<main>
+
+<section class="card">
+  <h2>說明</h2>
+  <p class="hint">產生或解讀遊戲裡的三種代碼：送分碼、工具碼、結算碼。代碼是固定長度的大寫英文字母，輸入不分大小寫。
+    產生的代碼可以直接貼到破譯師頁的收碼框或排名頁。指令列版本：<code>node gen.js</code>（用法見 <code>gen.js</code> 開頭）。</p>
+
+  <h3>送分碼（8 個字母）：分析師 → 破譯師</h3>
+  <table class="io">
+    <tr><th>輸入</th><th>範圍</th><th>說明</th></tr>
+    <tr><td><code>who</code></td><td>A1–Z3</td><td>分析師代號（組別字母＋座號 1–3）。破譯師會綁定第一個收到的分析師代號，之後只收這個代號的送分碼。</td></tr>
+    <tr><td><code>n</code></td><td>0–1023</td><td>分析師「累計」答對題數。破譯師收到後增加 (n − 已收過的最大 n) × 50 次互動；n 不比之前大就不加。</td></tr>
+  </table>
+  <p class="hint">輸出：8 個大寫字母，例如 <code>PLNFYCBT</code>。</p>
+
+  <h3>工具碼（12 個字母）：工程師 → 破譯師</h3>
+  <table class="io">
+    <tr><th>輸入</th><th>範圍</th><th>說明</th></tr>
+    <tr><td><code>team</code></td><td>A1–Z3</td><td>工程師代號。破譯師會綁定第一個收到的工程師代號。</td></tr>
+    <tr><td><code>c1</code>–<code>c5</code></td><td>各 0–63</td><td>五種工具的「累計」購買數：c1 防火牆（解除 DoS）、c2 備份還原（解除竄改）、c3 解密工具（解除 Ransomware）、c4 防毒軟體（解除病毒）、c5 萬能防禦（任何陷阱）。破譯師只套用比之前多出來的部分；每多一個就解除一個作用中的同種陷阱，沒有的話預先拆除下一個同種陷阱。</td></tr>
+  </table>
+  <p class="hint">輸出：12 個大寫字母。</p>
+
+  <h3>結算碼（28 個字母）：破譯師 → 主持人</h3>
+  <table class="io">
+    <tr><th>輸入</th><th>範圍</th><th>說明</th></tr>
+    <tr><td><code>team</code></td><td>A1–Z3</td><td>破譯師代號（排名以此為隊伍）</td></tr>
+    <tr><td><code>solved</code></td><td>0–100</td><td>破解題數</td></tr>
+    <tr><td><code>lastSolveSec</code></td><td>0–8191</td><td>最後一次破解距開始的秒數</td></tr>
+    <tr><td><code>totalSec</code></td><td>0–8191</td><td>結算距開始的秒數；同一隊貼多次時保留這個最大的</td></tr>
+    <tr><td><code>energy</code></td><td>0–32767</td><td>剩餘互動次數。綜合分 = solved + energy / 100</td></tr>
+    <tr><td><code>aCorrect</code></td><td>0–1023</td><td>分析師答對題數（最佳分析師）</td></tr>
+    <tr><td><code>toolsUsed</code></td><td>0–511</td><td>收到的工具數</td></tr>
+    <tr><td><code>trapsHit</code></td><td>0–127</td><td>踩到的陷阱數</td></tr>
+    <tr><td><code>fixesPaid</code></td><td>0–127</td><td>付次數解除的次數</td></tr>
+    <tr><td><code>aCode</code></td><td>A1–Z3 或空白</td><td>分析師代號</td></tr>
+    <tr><td><code>cCode</code></td><td>A1–Z3 或空白</td><td>工程師代號</td></tr>
+    <tr><td><code>toolDefenses</code></td><td>0–127</td><td>靠工具抵禦陷阱的次數（最佳工程師）</td></tr>
+  </table>
+  <p class="hint">輸出：28 個大寫字母。超出範圍的數值會被截在上限。</p>
+</section>
+
+<section class="card">
+  <h2>產生</h2>
+  <div class="row"><select id="kind">
+    <option value="score">送分碼</option><option value="tools">工具碼</option><option value="result">結算碼</option>
+  </select></div>
+  <div id="fields" class="grid"></div>
+  <div class="row"><button id="genBtn">產生代碼</button></div>
+  <div id="out" class="codebox" style="display:none"></div>
+  <div class="row"><button id="copyBtn" class="ghost" style="display:none">複製</button></div>
+  <div id="genMsg" class="msg"></div>
+</section>
+
+<section class="card">
+  <h2>解讀</h2>
+  <textarea id="decIn" placeholder="貼上代碼（或含代碼的整段文字）"></textarea>
+  <div class="row"><button id="decBtn">解讀</button></div>
+  <pre id="decOut" class="out" style="display:none"></pre>
+</section>
+
+</main>
+<script src="./codec.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const FIELDS = {
+  score: [["who", "分析師代號", "G1"], ["n", "累計答對題數", 10]],
+  tools: [["team", "工程師代號", "G3"], ["c1", "防火牆", 0], ["c2", "備份還原", 0], ["c3", "解密工具", 0], ["c4", "防毒軟體", 0], ["c5", "萬能防禦", 0]],
+  result: [["team", "破譯師代號", "G2"], ["solved", "破解題數", 30], ["lastSolveSec", "最後破解秒數", 2400], ["totalSec", "結算秒數", 2700],
+    ["energy", "剩餘次數", 200], ["aCorrect", "分析師答對", 60], ["toolsUsed", "工具數", 12], ["trapsHit", "陷阱數", 10],
+    ["fixesPaid", "付費解除", 0], ["aCode", "分析師代號", "G1"], ["cCode", "工程師代號", "G3"], ["toolDefenses", "工具抵禦", 12]],
+};
+const codeNum = s => { s = String(s || "").trim().toUpperCase(); return /^[A-Z][1-3]$/.test(s) ? (s.charCodeAt(0) - 65) * 3 + (+s[1] - 1) : -1; };
+const codeName = n => String.fromCharCode(65 + Math.floor(n / 3)) + (n % 3 + 1);
+const CODE_FIELDS = ["who", "team", "aCode", "cCode"];
+
+function showFields() {
+  $("fields").innerHTML = FIELDS[$("kind").value].map(([k, label, v]) =>
+    `<label>${label}（${k}）<input id="f_${k}" value="${v}" ${CODE_FIELDS.includes(k) ? 'autocapitalize="characters"' : 'inputmode="numeric"'}></label>`).join("");
+}
+function generate() {
+  const kind = $("kind").value, v = {};
+  for (const [k] of FIELDS[kind]) {
+    const raw = $("f_" + k).value;
+    if (CODE_FIELDS.includes(k)) {
+      const n = codeNum(raw);
+      if (n < 0 && !(k === "aCode" || k === "cCode") ) { $("genMsg").textContent = `${k} 要是 A1–Z3`; return; }
+      v[k] = n;
+    } else v[k] = Math.max(0, parseInt(raw, 10) || 0);
+  }
+  let code;
+  if (kind === "score") code = Codec.encodeScore(v.n, codeName(v.who));
+  if (kind === "tools") code = Codec.encodeTools(v.team, [v.c1, v.c2, v.c3, v.c4, v.c5]);
+  if (kind === "result") code = Codec.encodeResult({ ...v, aCode: v.aCode < 0 ? 0 : v.aCode + 1, cCode: v.cCode < 0 ? 0 : v.cCode + 1 });
+  $("out").textContent = code; $("out").style.display = $("copyBtn").style.display = "";
+  $("genMsg").textContent = "";
+}
+function decode() {
+  const r = Codec.extract($("decIn").value);
+  const o = $("decOut"); o.style.display = "";
+  if (!r) { o.textContent = Codec.explain($("decIn").value) || "找不到有效的代碼"; return; }
+  const out = { ...r }; delete out.fmt; delete out.names;
+  if (out.kind === "tools") out.team = codeName(out.team);
+  if (out.kind === "result") { out.team = codeName(out.team); out.aCode = out.aCode ? codeName(out.aCode - 1) : ""; out.cCode = out.cCode ? codeName(out.cCode - 1) : ""; }
+  o.textContent = JSON.stringify(out, null, 2);
+}
+$("kind").onchange = showFields;
+$("genBtn").onclick = generate;
+$("decBtn").onclick = decode;
+$("copyBtn").onclick = async () => { try { await navigator.clipboard.writeText($("out").textContent); $("genMsg").textContent = "已複製"; } catch (e) { $("genMsg").textContent = "請手動複製"; } };
+showFields();
+</script>
+</body>
+</html>

@@ -19,8 +19,20 @@ const Codec = (() => {
   const LENS = [...new Set(SPECS.map(s => s.len))].sort((a, b) => b - a);
   const ks = i => (KEY[(i >> 3) & 15] >> (i & 7)) & 1 ^ ((i * 7) >> 2) & 1;
 
-  function check(bits, n) {   // CRC-32（逐 bit），取前 n bit
-    let c = 0xffffffff;
+  // 檢查碼起始值：0 = 目前格式；1 = 相容格式（頁面設定前、或單獨使用本檔時的輸出，兩種都能讀）
+  const INIT = [0xffffffff, 0];
+  let cfg = null;
+  const fmtNow = () => (cfg ? 0 : 1);
+  // 收過相容格式的代碼後，結算碼也沿用相容格式，讓同一隊的代碼格式一致
+  const FMT_KEY = "dsg-fmt";
+  const store = typeof document !== "undefined" && typeof localStorage !== "undefined" ? localStorage : null;
+  const keepFmt = f => { if (f && store) try { store.setItem(FMT_KEY, "1"); } catch (e) {} };
+  const keptFmt = () => { try { return store && store.getItem(FMT_KEY) === "1" ? 1 : 0; } catch (e) { return 0; } };
+  // 頁面載入共用設定後呼叫（目前只記工具種類數）
+  function configure(c) { cfg = { ...c }; }
+
+  function check(bits, n, fmt = 0) {   // CRC-32（逐 bit），取前 n bit
+    let c = INIT[fmt];
     for (const b of bits) { const top = (c >>> 31) & 1; c = (c << 1) >>> 0; if (top ^ b) c = (c ^ 0x04c11db7) >>> 0; }
     return Array.from({ length: n }, (_, k) => (c >>> (31 - k)) & 1);
   }
@@ -54,18 +66,19 @@ const Codec = (() => {
   const nbitsOf = spec => Math.floor(spec.len * Math.log2(26));   // 用滿字母能裝的 bit 數
   const checkBits = spec => nbitsOf(spec) - dataBits(spec);       // 每種代碼都至少 16 bit
 
-  function encodeSpec(spec, values) {
+  function encodeSpec(spec, values, fmt = fmtNow()) {
     const body = [...toBits(spec.type, 2), ...spec.fields.flatMap(([k, n]) => toBits(Math.min(2 ** n - 1, Math.max(0, Math.round(values[k] || 0))), n))];
-    const bits = [...check(body, checkBits(spec)), ...body].map((b, i) => b ^ ks(i));
+    const bits = [...check(body, checkBits(spec), fmt), ...body].map((b, i) => b ^ ks(i));
     return bitsToLetters(bits, spec.len);
   }
   function decodeSpec(spec, s) {
     const raw = lettersToBits(s, nbitsOf(spec));
     if (!raw) return null;
-    const bits = raw.map((b, i) => b ^ ks(i)), k = checkBits(spec), body = bits.slice(k);
-    if (check(body, k).join("") !== bits.slice(0, k).join("")) return null;
+    const bits = raw.map((b, i) => b ^ ks(i)), k = checkBits(spec), body = bits.slice(k), got = bits.slice(0, k).join("");
+    const fmt = INIT.findIndex((_, f) => check(body, k, f).join("") === got);
+    if (fmt < 0) return null;
     if (fromBits(body.slice(0, 2)) !== spec.type) return null;
-    const r = { kind: spec.kind }; let pos = 2;
+    const r = { kind: spec.kind, fmt }; let pos = 2;
     for (const [k, n] of spec.fields) { r[k] = fromBits(body.slice(pos, pos + n)); pos += n; }
     return r;
   }
@@ -75,7 +88,7 @@ const Codec = (() => {
 
   const encodeScore = (n, who = "") => encodeSpec(SPEC("score"), { who: whoCode(who), n });
   const encodeTools = (team, counts) => encodeSpec(SPEC("tools"), { team, ...Object.fromEntries(counts.map((c, i) => ["c" + (i + 1), c])) });
-  const encodeResult = r => encodeSpec(SPEC("result"), r);
+  const encodeResult = r => encodeSpec(SPEC("result"), r, fmtNow() || keptFmt());
 
   // 解析一個代碼（只含字母，大小寫皆可）
   function parse(code) {
@@ -84,8 +97,8 @@ const Codec = (() => {
     if (!spec) return { error: `代碼長度不對（送分碼 ${SPEC("score").len} 個字母、工具碼 ${SPEC("tools").len} 個字母）` };
     const r = decodeSpec(spec, s);
     if (!r) return { error: "代碼有打錯的字母" };
-    if (r.kind === "score") return r.who > 77 ? { error: "代碼有打錯的字母" } : { kind: "score", n: r.n, who: whoName(r.who) };
-    if (r.kind === "tools") return r.team > 77 ? { error: "代碼有打錯的字母" } : { kind: "tools", team: r.team, counts: [r.c1, r.c2, r.c3, r.c4, r.c5] };
+    if (r.kind === "score") return r.who > 77 ? { error: "代碼有打錯的字母" } : { kind: "score", n: r.n, who: whoName(r.who), fmt: r.fmt };
+    if (r.kind === "tools") return r.team > 77 ? { error: "代碼有打錯的字母" } : { kind: "tools", team: r.team, counts: [r.c1, r.c2, r.c3, r.c4, r.c5], fmt: r.fmt };
     return { ...r, names: [] };
   }
 
@@ -102,7 +115,7 @@ const Codec = (() => {
       for (const L of LENS) {
         for (let i = run.length - L; i >= 0; i--) {
           const s = run.slice(i, i + L), r = parse(s);
-          if (!r.error && accept(r)) return { code: s, ...r };
+          if (!r.error && accept(r)) { if (r.kind !== "result") keepFmt(r.fmt); return { code: s, ...r }; }
         }
       }
     }
@@ -133,7 +146,7 @@ const Codec = (() => {
     return `代碼長度不對（送分碼 ${SPEC("score").len} 個字母、工具碼 ${SPEC("tools").len} 個字母）`;
   }
 
-  return { TYPE, SPECS, encodeScore, encodeTools, encodeResult, parse, extract, extractAll, explain };
+  return { TYPE, SPECS, configure, encodeScore, encodeTools, encodeResult, parse, extract, extractAll, explain };
 })();
 
 if (typeof module !== "undefined") module.exports = Codec;
