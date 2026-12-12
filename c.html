@@ -6,13 +6,14 @@
 <title>C・防禦工程師</title>
 <link rel="stylesheet" href="./style.css">
 <style>
-  /* 陷阱順序：一排小標籤，已有對應工具的打勾變綠 */
+  /* 陷阱順序：一排小按鈕，點一下就買對應工具，買過的劃掉 */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  .chip { font-size: 13px; padding: 4px 9px; border-radius: 999px; background: #fee2e2; color: var(--bad); white-space: nowrap; }
-  .chip.ok { background: #dcfce7; color: var(--ok); }
+  .chip { font-size: 14px; padding: 6px 10px; border-radius: 999px; background: #fee2e2; color: var(--bad); white-space: nowrap; font-weight: 500; }
+  .chip small { font-size: 11px; opacity: 0.8; margin-left: 4px; }
+  .chip:disabled { background: #fee2e2; color: var(--bad); opacity: 0.5; }
+  .chip.done, .chip.done:disabled { background: #eef0f4; color: #9aa1af; text-decoration: line-through; opacity: 1; }
   .chip b { margin-right: 3px; }
-  .need { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
-  .need.todo { background: #fee2e2; color: var(--bad); } .need.done { background: #dcfce7; color: var(--ok); }
+  .need { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; background: #dcfce7; color: var(--ok); }
 </style>
 </head>
 <body>
@@ -30,17 +31,22 @@
   <section class="card">
     <h2>情報：陷阱的順序</h2>
     <div id="intelList" class="chips"></div>
-    <p id="intelHint" class="hint" style="display:none">綠色 ✓：已經買到對應的工具；紅色：還沒買。位置要問破譯師（進度條上的紅線）。</p>
+    <p id="intelHint" class="hint" style="display:none">點一下陷阱就買它的工具，買過的會劃掉。位置要問破譯師（進度條上的紅線）。</p>
     <div class="row"><button id="intelBtn" class="ghost">查下一個陷阱的種類</button></div>
     <div id="intelMsg" class="msg"></div>
   </section>
 
+  <section id="sendCard" class="card" style="display:none">
+    <h2>傳給破譯師（每次買完都包含目前買過的全部工具，傳最新的就好）</h2>
+    <div id="toolOut" class="codebox"></div>
+    <div class="row"><button id="toolCopy">複製工具代碼</button></div>
+    <div id="copyMsg" class="msg"></div>
+  </section>
+
   <section class="card">
     <h2>解危工具：買給自己的破譯師</h2>
-    <p class="hint">破譯師被陷阱困住時輸入就能解除；沒有被困住時輸入，會預先拆除下一個同種陷阱。每次買完產生的代碼都包含目前買過的全部工具，傳最新的一則就好。</p>
+    <p class="hint">破譯師被陷阱困住時輸入就能解除；沒有被困住時輸入，會預先拆除下一個同種陷阱。</p>
     <div id="toolList"></div>
-    <div id="toolOut" class="codebox" style="display:none"></div>
-    <div class="row"><button id="toolCopy" class="ghost" style="display:none">複製工具代碼</button></div>
     <div id="toolMsg" class="msg"></div>
   </section>
 
@@ -68,7 +74,7 @@ const STORE_KEY = "dsg-c-v7";
 $("roleTitle").textContent = document.title = roleTitle("C");
 // C 和 A 用同一套題目、同樣順序，方便討論
 const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, correct: 0, bonus: 0, spent: 0,
-  intelN: 0, log: [], bought: {}, lastTool: null });
+  intelN: 0, log: [], bought: {}, lastTool: null, chipBought: [] });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 const ap = () => Math.floor(state.correct / GAME.C_CORRECT_PER_POINT) + state.bonus - state.spent;
@@ -83,16 +89,6 @@ function addLog(text) {
 }
 
 // ===== 情報 =====
-// 已查到的陷阱依序配對已買的工具：先用專用工具，不夠再用萬能防禦（和破譯師拆除的順序一致）
-function coverage() {
-  const left = { ...state.bought };
-  return GAME.TRAPS.slice(0, state.intelN).map((t, k) => {
-    let ok = false;
-    if (left[t.type] > 0) { left[t.type]--; ok = true; }
-    else if (left[GAME.UNIVERSAL_TOOL] > 0) { left[GAME.UNIVERSAL_TOOL]--; ok = true; }
-    return { k, type: t.type, ok };
-  });
-}
 // 依陷阱順序一個一個查種類，不告知在第幾題
 function buyIntel() {
   if (state.intelN >= GAME.TRAPS.length || !pay(GAME.INTEL_COST, $("intelMsg"))) return render();
@@ -106,13 +102,15 @@ function buyIntel() {
 const toolIds = () => Object.keys(GAME.TOOLS).map(Number).sort((a, b) => a - b);
 // 只輸出代碼本身，不加說明文字
 const toolMessage = () => Codec.encodeTools(Team.code(Team.get("C")), toolIds().map(id => state.bought[id] || 0));
-function buyTool(id) {
-  const tool = GAME.TOOLS[id];
-  if (!pay(tool.cost, $("toolMsg"))) return render();
+// k = 從情報標籤點的陷阱編號（標籤會劃掉）；從工具清單買時省略
+function buyTool(id, k) {
+  const tool = GAME.TOOLS[id], msgEl = k === undefined ? $("toolMsg") : $("intelMsg");
+  if (!pay(tool.cost, msgEl)) return render();
   state.bought[id] = (state.bought[id] || 0) + 1;
+  if (k !== undefined) state.chipBought = [...(state.chipBought || []), k];
   state.lastTool = toolMessage();  // 最新的同步訊息（也給測試台用）
   addLog(`買了「${tool.name}」：${state.lastTool}`);
-  setMsg($("toolMsg"), `買了「${tool.name}」，複製後傳給自己的${ROLES.B.short}`, "ok");
+  setMsg(msgEl, `買了「${tool.name}」，到下方複製代碼傳給${ROLES.B.short}`, "ok");
   save(); render();
 }
 
@@ -121,33 +119,32 @@ function render() {
   $("perCorrect").textContent = GAME.C_CORRECT_PER_POINT;
   $("correctCount").textContent = state.correct;
 
-  const cov = coverage();
-  $("intelList").innerHTML = cov.map(({ k, type, ok }) =>
-    `<span class="chip ${ok ? "ok" : ""}"><b>${k + 1}</b>${GAME.TRAP_TYPES[type].name}${ok ? " ✓" : ""}</span>`).join("") ||
-    '<span class="hint">還沒查到任何陷阱。</span>';
-  $("intelHint").style.display = cov.length ? "" : "none";
-  // 每種工具：已查到、但還沒有工具對應的陷阱有幾個（萬能防禦補上的也算備齊）
-  const needTag = id => {
-    if (+id === GAME.UNIVERSAL_TOOL) return "";
-    const n = cov.filter(c => c.type === +id).length, miss = cov.filter(c => c.type === +id && !c.ok).length;
-    if (!n) return "";
-    return miss ? `<span class="need todo">還缺 ${miss} 個</span>` : `<span class="need done">已備齊</span>`;
-  };
+  const done = state.chipBought || [];
+  $("intelList").innerHTML = GAME.TRAPS.slice(0, state.intelN).map((t, k) => {
+    const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool], bought = done.includes(k);
+    return `<button class="chip ${bought ? "done" : ""}" data-k="${k}" ${bought || ap() < tool.cost ? "disabled" : ""}
+      title="${bought ? "已買" : `買「${tool.name}」`}"><b>${k + 1}</b>${tt.name}<small>${bought ? "已買" : `${tool.cost} 點`}</small></button>`;
+  }).join("") || '<span class="hint">還沒查到任何陷阱。</span>';
+  $("intelHint").style.display = state.intelN ? "" : "none";
   const allKnown = state.intelN >= GAME.TRAPS.length;
   $("intelBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱的種類（${GAME.INTEL_COST} 點）`;
   $("intelBtn").disabled = allKnown || ap() < GAME.INTEL_COST;
 
   $("toolList").innerHTML = Object.entries(GAME.TOOLS).map(([id, t]) => `
-    <div class="item"><div><div class="name">${t.name}${needTag(id) || (state.bought[id] ? `<span class="need done">已買 ${state.bought[id]}</span>` : "")}</div><div class="desc">${t.desc}</div></div>
+    <div class="item"><div><div class="name">${t.name}${state.bought[id] ? `<span class="need">已買 ${state.bought[id]}</span>` : ""}</div><div class="desc">${t.desc}</div></div>
     <button data-id="${id}" ${ap() < t.cost ? "disabled" : ""}>買（${t.cost} 點）</button></div>`).join("");
-  $("toolOut").style.display = $("toolCopy").style.display = state.lastTool ? "" : "none";
+  $("sendCard").style.display = state.lastTool ? "" : "none";
   $("toolOut").textContent = state.lastTool || "";
   $("log").innerHTML = state.log.map(l => `<li>${esc(l)}</li>`).join("");
 }
 
 $("toolList").onclick = e => { const b = e.target.closest("button[data-id]"); if (b) buyTool(b.dataset.id); };
+$("intelList").onclick = e => {
+  const b = e.target.closest("button[data-k]");
+  if (b) { const k = +b.dataset.k; buyTool(GAME.TRAP_TYPES[GAME.TRAPS[k].type].tool, k); }
+};
 $("intelBtn").onclick = buyIntel;
-$("toolCopy").onclick = () => copyText(state.lastTool, $("toolMsg"));
+$("toolCopy").onclick = () => copyText(state.lastTool, $("copyMsg"));
 $("addBtn").onclick = () => { state.bonus += 5; save(); render(); };
 $("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
 const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); } });
