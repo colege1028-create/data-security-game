@@ -706,7 +706,7 @@ $("roleTitle").textContent = document.title = roleTitle("B");
 $("settleBtn").onclick = settle;
 $("resultCopy").onclick = () => copyText(state.settled.text, $("settleMsg"));
 exposeTestHooks({ role: "B", outgoing: () => (state.settled ? state.settled.text : null), receive: text => { $("redeemInput").value = text; alertText = ""; redeem(); return $("redeemMsg").textContent; } });
-// 新手教學：先等分析師報到（第一次送分）才開始 → 介紹 → 第 1 題（先教 key 再教 rotation）→ 第 2 題
+// 新手教學：先等分析師報到（第一次送分）才開始 → 介紹 → 一鍵解決的價格就是線索 → 第 1 題 → 第 2 題
 //   → 開場四個陷阱（第 2–5 題）都解除或預先拆除才算完成；踩到陷阱時插隊教處理
 const OPENING = GAME.TRAPS.map((_, k) => k).filter(k => GAME.TRAPS[k].at <= 5);
 const openingHandled = () => OPENING.every(k => state.disarmed.includes(k) ||
@@ -716,8 +716,8 @@ const tut = mountTutorial("B", [
   { text: "等分析師把送分代碼傳到群組，整段複製貼到這裡，按「輸入」。", done: () => state.maxN >= 1, focus: ["redeemCard"] },
   { text: `右上角是互動次數，每個操作都要花。分析師每答對一題給你 ${GAME.B_PER_CORRECT} 次。`, next: true, focus: ["energy"] },
   { text: "紅線是有陷阱的題目，第 2–5 題各有一種。", next: true, focus: ["progressCard"] },
-  { text: "第 1 題：先按 key。key 對了，字母會變成英文（順序還是亂的）。", done: () => p0().solved || p0().st.k === 0, focus: ["puzzleCard"] },
-  { text: "再按 rotation 把順序轉回來，看出整句就輸入答案。", done: () => p0().solved, focus: ["puzzleCard"] },
+  { text: () => `看「一鍵解決」的價格：越接近答案越便宜。現在 ${oneClickCost(0)} 次 ＝ 還差 ${steps(0)} 步 × ${GAME.ONE_CLICK_MULT}。`, next: true, focus: ["puzzleCard"] },
+  { text: () => `第 1 題：按 key、rotation 讓價格變小（還差 ${steps(0)} 步），看出整句就輸入答案。`, done: () => p0().solved, focus: ["puzzleCard"] },
   { text: "按「下一題」。第 2 題：切換篩選，找出成功登入的攻擊者 IP。", done: () => state.puzzles[1].solved, focus: ["puzzleCard"] },
   { text: "繼續往下解，直到第 2–5 題的陷阱都處理掉。", done: openingHandled, focus: ["puzzleCard"] },
   { urgent: true, text: () => `踩到陷阱！當面跟工程師說要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，再把他傳到群組的代碼貼到這裡。`,
