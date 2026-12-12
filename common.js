@@ -15,7 +15,7 @@ const GAME = {
   COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 5, COST_UNDO: 3,
   LOG_STEP: 5,         // Log 分析每切一次篩選的代價（其他題型每步 COST_STEP）
   RANSOM_SECONDS: 60,
-  TRAP_FIX_PAY: 100,   // 每種陷阱都能付這麼多互動次數直接解除
+  TRAP_FIX_PAY: 250,   // 每種陷阱都能付這麼多互動次數直接解除
   DOS_MULT: 3,         // DoS 作用中，B 所有操作的代價倍數
   TAMPER_EVERY: 20,    // 竄改作用中，每幾次操作（旋鈕、後悔）就打亂一次目前這題
   INTEL_COST: 1,       // C 查情報：依序查下一個陷阱的種類（不告知在第幾題）
