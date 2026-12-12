@@ -55,7 +55,16 @@ const Codec = (() => {
     return { type, payload: b.slice(1) };
   }
 
-  const encodeScore = n => encode(TYPE.SCORE, varint(n));
+  // 字串：UTF-8 長度（varint）＋內容；用來帶送出者的名字
+  const encStr = s => { const u = [...new TextEncoder().encode(String(s || "").slice(0, 20))]; return [...varint(u.length), ...u]; };
+  function decStr(p, pos) {
+    const len = readVarint(p, pos);
+    if (!len || len.pos + len.value > p.length) return null;
+    return { value: new TextDecoder().decode(new Uint8Array(p.slice(len.pos, len.pos + len.value))), pos: len.pos + len.value };
+  }
+
+  // 送分碼：累計題數，後面接送出者名字（舊版只讀題數，多出的位元組會被忽略）
+  const encodeScore = (n, who = "") => encode(TYPE.SCORE, [...varint(n), ...encStr(who)]);
 
   function decodeScore(code) {
     const r = decode(code);
@@ -71,7 +80,7 @@ const Codec = (() => {
     encode(TYPE.ATTACK, [((from & 15) << 4) | (to & 15), ...attacks.slice(0, 3).map(a => ((a.item & 15) << 4) | (a.delay & 15))]);
 
   // 防禦碼：payload = [組別, 道具]
-  const encodeDefense = (team, item) => encode(TYPE.DEFENSE, [team & 255, item & 255]);
+  const encodeDefense = (team, item, who = "") => encode(TYPE.DEFENSE, [team & 255, item & 255, ...encStr(who)]);
 
   // 結算碼：依 RESULT_FIELDS 順序寫入 varint，最後接隊員名字（每個名字：UTF-8 長度＋內容）
   // 要加欄位時只能接在 RESULT_FIELDS 最後面，舊代碼缺的欄位會讀成 0
@@ -114,7 +123,9 @@ const Codec = (() => {
     const p = r.payload;
     if (r.type === TYPE.SCORE) {
       const v = readVarint(p, 0);
-      return v ? { kind: "score", n: v.value } : { error: "代碼不完整" };
+      if (!v) return { error: "代碼不完整" };
+      const who = v.pos < p.length ? decStr(p, v.pos) : null;
+      return { kind: "score", n: v.value, who: who ? who.value : "" };
     }
     if (r.type === TYPE.ATTACK) {
       if (p.length < 2) return { error: "代碼不完整" };
@@ -122,7 +133,8 @@ const Codec = (() => {
     }
     if (r.type === TYPE.DEFENSE) {
       if (p.length < 2) return { error: "代碼不完整" };
-      return { kind: "defense", team: p[0], item: p[1] };
+      const who = p.length > 2 ? decStr(p, 2) : null;
+      return { kind: "defense", team: p[0], item: p[1], who: who ? who.value : "" };
     }
     if (r.type === TYPE.RESULT) return p.length ? decodeResult(p) : { error: "代碼不完整" };
     return { error: "目前不支援這種代碼，請重新整理網頁" };

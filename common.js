@@ -83,29 +83,39 @@ const Team = {
   // 代碼裡用數字表示隊伍：A1 = 0、A2 = 1 … Z3 = 77
   code(t) { return (t.charCodeAt(0) - 65) * this.MAX_NUM + (+t[1] - 1); },
   name(n) { return String.fromCharCode(65 + Math.floor(n / this.MAX_NUM)) + (n % this.MAX_NUM + 1); },
-  pick(onPick) {
+  // 個人名字：每個角色各存一份（測試台三個畫面共用儲存空間也不會互相覆蓋）
+  meKey: role => `dsg-me-${role}`,
+  me(role) { return role ? String(localStorage.getItem(this.meKey(role)) || "").trim() : ""; },
+  setMe(role, name) { localStorage.setItem(this.meKey(role), String(name).trim().slice(0, 10)); },
+  pick(onPick, role) {
     const box = document.createElement("div");
     box.className = "overlay";
-    box.innerHTML = `<div class="card"><h2>輸入隊伍代號</h2>
-      <p class="hint">英文字母加數字 1–${this.MAX_NUM}，例如 A1、B2。同隊的 A、B、C 要輸入一樣的。</p>
-      <input type="text" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="A1" value="${this.get()}">
+    box.innerHTML = `<div class="card"><h2>輸入隊伍與名字</h2>
+      <p class="hint">隊伍：英文字母加數字 1–${this.MAX_NUM}，例如 A1、B2，同隊三人要輸入一樣的。</p>
+      <input type="text" class="t" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="A1" value="${this.get()}">
+      ${role ? `<p class="hint" style="margin-top:10px">你的名字或學號（${roleTitle(role)}），會記錄在送給隊友的代碼裡。</p>
+      <input type="text" class="n" maxlength="10" autocomplete="off" placeholder="王小明" value="${esc(this.me(role))}">` : ""}
       <div class="row"><button>確定</button></div><div class="msg"></div></div>`;
-    const input = box.querySelector("input"), msg = box.querySelector(".msg");
+    const t = box.querySelector(".t"), n = box.querySelector(".n"), msg = box.querySelector(".msg");
     const submit = () => {
-      const t = this.normalize(input.value);
-      if (!this.valid(t)) { setMsg(msg, `格式不對：要是英文字母加 1–${this.MAX_NUM}，例如 A1。請重新輸入`, "bad"); input.select(); return; }
-      this.set(t); box.remove(); onPick(t);
+      const team = this.normalize(t.value);
+      if (!this.valid(team)) { setMsg(msg, `隊伍格式不對：要是英文字母加 1–${this.MAX_NUM}，例如 A1。請重新輸入`, "bad"); t.select(); return; }
+      if (n && !n.value.trim()) { setMsg(msg, "請輸入你的名字或學號", "bad"); n.focus(); return; }
+      this.set(team);
+      if (n) this.setMe(role, n.value);
+      box.remove(); onPick(team);
     };
     box.querySelector("button").onclick = submit;
-    input.onkeydown = e => { if (e.key === "Enter") submit(); };
+    box.querySelectorAll("input").forEach(el => { el.onkeydown = e => { if (e.key === "Enter") submit(); }; });
     document.body.appendChild(box);
-    input.focus();
+    (this.get() && n ? n : t).focus();
   },
-  // 綁定頁首的隊伍按鈕；還沒設定時先跳出輸入框
-  bind(btn, onChange) {
-    const show = () => { btn.textContent = this.get(); };
-    btn.onclick = () => this.pick(() => { show(); onChange(); });
-    if (this.get()) { show(); onChange(); } else this.pick(() => { show(); onChange(); });
+  // 綁定頁首的隊伍按鈕；隊伍或名字還沒設定時先跳出輸入框
+  bind(btn, onChange, role) {
+    const show = () => { btn.textContent = role && this.me(role) ? `${this.get()}・${this.me(role)}` : this.get(); };
+    const ready = () => this.get() && (!role || this.me(role));
+    btn.onclick = () => this.pick(() => { show(); onChange(); }, role);
+    if (ready()) { show(); onChange(); } else this.pick(() => { show(); onChange(); }, role);
   },
 };
 

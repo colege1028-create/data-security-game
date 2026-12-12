@@ -95,7 +95,7 @@ function render() {
     if (!prev || prev.solved !== r.solved || prev.lastSolveSec !== r.lastSolveSec) rank = i + 1;  // 同分同名次
     return `<tr class="${rank <= 3 ? "top" + rank : ""}">
       <td class="rank">${rank}</td>
-      <td><b>${esc(r.name)}</b><div class="names">${r.names.map(esc).join("、")}</div>${r.sender ? `<div class="names">${esc(r.time)} ${esc(r.sender)} 提交</div>` : ""}</td>
+      <td><b>${esc(r.name)}</b><div class="names">${r.names.map((n, k) => n ? `${ROLES["ABC"[k]].short} ${esc(n)}` : "").filter(Boolean).join("・")}</div>${r.sender ? `<div class="names">${esc(r.time)} ${esc(r.sender)} 提交</div>` : ""}</td>
       <td class="num"><b>${r.solved}</b></td>
       <td class="num">${fmtTime(r.lastSolveSec)}</td>
       <td class="num">${fmtTime(r.totalSec)}</td>

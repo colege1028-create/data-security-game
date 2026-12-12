@@ -85,6 +85,7 @@ function reloadAll() { DEVICES.forEach(d => reload(d.id)); }
 
 function build() {
   if (!Team.get()) Team.set("A1");  // 讓各頁不用再跳出輸入框
+  ["A", "B", "C"].forEach(k => { if (!Team.me(k)) Team.setMe(k, `測試${k}`); });
   $("team").value = Team.get();
   $("team").onchange = () => {
     const t = Team.normalize($("team").value);

@@ -8,7 +8,7 @@ body { margin: 0; background: var(--bg); color: var(--ink);
 header { position: sticky; top: 0; z-index: 5; background: var(--ink); color: #fff;
   padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 header h1 { font-size: 16px; margin: 0; }
-header .team { padding: 4px 10px; font-size: 13px; background: #39425a; }
+header .team { padding: 4px 10px; font-size: 13px; background: #39425a; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats { display: flex; gap: 12px; font-size: 12px; text-align: center; }
 .stats b { display: block; font-size: 20px; line-height: 1.1; }
 main { max-width: 560px; margin: 0 auto; padding: 12px; }

@@ -91,7 +91,7 @@ function buyType(k) {
 function buyTool(id) {
   const tool = GAME.TOOLS[id];
   if (!pay(tool.cost, $("toolMsg"))) return render();
-  const text = `${Team.get()} ${ROLES.C.short} → ${ROLES.B.short}：${tool.name} → ${Codec.encodeDefense(Team.code(Team.get()), +id)}`;
+  const text = `${Team.get()} ${ROLES.C.short} ${Team.me("C")} → ${ROLES.B.short}：${tool.name} → ${Codec.encodeDefense(Team.code(Team.get()), +id, Team.me("C"))}`;
   addLog(text);
   state.lastTool = text;  // 最近一次產生的工具訊息（測試台用）
   $("toolOut").style.display = ""; $("toolOut").textContent = text;
@@ -128,7 +128,7 @@ $("addBtn").onclick = () => { state.bonus += 5; save(); render(); };
 $("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
 const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.correct++; }, onChange: () => { save(); render(); } });
 exposeTestHooks({ role: "C", outgoing: () => state.lastTool || null });
-Team.bind($("teamBtn"), render);
+Team.bind($("teamBtn"), render, "C");
 </script>
 </body>
 </html>

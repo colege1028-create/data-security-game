@@ -92,8 +92,7 @@
   <section class="card">
     <h2>結算</h2>
     <p class="hint">比賽結束時按下結算，產生結算碼交給主持人排名。結算後就不能再破題。</p>
-    <label class="hint">隊員名字（選填，會一起放進結算碼）</label>
-    <div id="names"></div>
+    <div id="members" class="hint"></div>
     <div id="summary" class="hint" style="margin-top:8px"></div>
     <div class="row"><button id="settleBtn">結算並產生代碼</button></div>
     <div id="resultOut" class="codebox" style="display:none"></div>
@@ -164,7 +163,7 @@ const freshState = () => ({
   startAt: null,     // 進入破解畫面（輸入隊伍後）的時間，用時從這裡開始算
   lastSolveAt: null, // 最後一次破解的時間，排名同題數時比這個
   fixesPaid: 0,      // 付次數解除陷阱的次數
-  names: ["", "", ""],
+  members: { A: "", C: "" },  // 收到分析師送分、工程師工具時自動記下送出者
   settled: null,     // 結算：{ at, text }
 });
 let state = (() => {
@@ -357,7 +356,7 @@ function payFix(type) {
   save(); render();
 }
 // 輸入工具：有對應的陷阱正在作用就解除，否則備著
-function useTool(id) {
+function useTool(id, who) {
   const tool = GAME.TOOLS[id];
   const fixed = resolveTrap(+id);
   if (!fixed) state.tools[id]++;
@@ -376,17 +375,19 @@ function redeem() {
   const team = Team.get();
 
   if (r.kind === "score") {
-    if (r.n <= state.maxN) return setMsg($("redeemMsg"), `已經收過了（A 累計 ${r.n} 題，你已收到 ${state.maxN} 題）`, "bad");
+    if (r.n <= state.maxN) return setMsg($("redeemMsg"), `已經收過了（${ROLES.A.short}累計 ${r.n} 題，你已收到 ${state.maxN} 題）`, "bad");
     const gain = (r.n - state.maxN) * GAME.B_PER_CORRECT;
     state.energy += gain; state.maxN = r.n;
-    addLog(`收分 +${gain}（A 累計 ${r.n} 題）`);
-    setMsg($("redeemMsg"), `+${gain} 次互動（A 累計答對 ${r.n} 題）`, "ok");
+    if (r.who) state.members = { ...(state.members || {}), A: r.who };
+    addLog(`收分 +${gain}（${r.who || ROLES.A.short}，累計 ${r.n} 題）`);
+    setMsg($("redeemMsg"), `+${gain} 次互動（${r.who || ROLES.A.short}，累計答對 ${r.n} 題）`, "ok");
   } else {
     if (state.used.includes(r.code)) return setMsg($("redeemMsg"), "這個代碼已經輸入過了", "bad");
     if (r.kind !== "defense") return setMsg($("redeemMsg"), "這個版本不使用這種代碼", "bad");
     if (r.team !== Team.code(team)) return setMsg($("redeemMsg"), `這是 ${Team.name(r.team)} 的工具碼，不是你們隊伍的`, "bad");
     if (!GAME.TOOLS[r.item]) return setMsg($("redeemMsg"), "不認得這個工具", "bad");
-    setMsg($("redeemMsg"), useTool(r.item), "ok");
+    if (r.who) state.members = { ...(state.members || {}), C: r.who };
+    setMsg($("redeemMsg"), useTool(r.item, r.who), "ok");
     state.used.push(r.code);
   }
   $("redeemInput").value = "";
@@ -399,6 +400,7 @@ function select(i) {
 }
 
 // ===== 結算 =====
+const teamNames = () => [(state.members || {}).A || "", Team.me("B"), (state.members || {}).C || ""];
 const secs = t => (state.startAt && t ? Math.max(0, Math.round((t - state.startAt) / 1000)) : 0);
 const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 function resultData() {
@@ -407,7 +409,7 @@ function resultData() {
     lastSolveSec: secs(state.lastSolveAt), totalSec: secs(state.settled ? state.settled.at : Date.now()),
     energy: state.energy, aCorrect: state.maxN, toolsUsed: state.used.length,
     trapsHit: state.triggered.length, fixesPaid: state.fixesPaid || 0,
-    names: (state.names || []).map(n => n.trim()).filter(Boolean),
+    names: teamNames(),  // 依 A、B、C 順序
   };
 }
 function settle() {
@@ -425,7 +427,9 @@ function renderSettle() {
   $("settleBtn").style.display = state.settled ? "none" : "";
   $("resultOut").style.display = $("resultCopy").style.display = state.settled ? "" : "none";
   if (state.settled) $("resultOut").textContent = state.settled.text;
-  $("names").querySelectorAll("input").forEach(el => { el.disabled = !!state.settled; });
+  const n = teamNames();
+  $("members").innerHTML = "隊員（收到代碼時自動記錄）：" + ["A", "B", "C"].map((k, i) =>
+    `${ROLES[k].short} <b>${esc(n[i] || "尚未收到")}</b>`).join("｜");
 }
 function tickTimer() {
   const end = state.settled ? state.settled.at : Date.now();
@@ -520,22 +524,15 @@ $("addBtn").onclick = () => { state.energy += 50; save(); render(); };
 $("resetBtn").onclick = () => {
   if (confirm("確定清除 B 的所有資料？")) {
     state = freshState(); alertText = ""; save();
-    $("names").querySelectorAll("input").forEach(el => { el.value = ""; });
     render(); setMsg($("redeemMsg"), "已清除", "ok");
   }
 };
 setInterval(() => { tickTimer(); if (state.lock) render(); }, 1000);
 $("roleTitle").textContent = document.title = roleTitle("B");
-$("names").innerHTML = ["A", "B", "C"].map((k, i) =>
-  `<div class="row"><input type="text" data-i="${i}" maxlength="20" placeholder="${roleTitle(k)}"></div>`).join("");
-$("names").querySelectorAll("input").forEach(el => {
-  el.value = (state.names || [])[+el.dataset.i] || "";
-  el.oninput = () => { state.names = state.names || ["", "", ""]; state.names[+el.dataset.i] = el.value; save(); };
-});
 $("settleBtn").onclick = settle;
 $("resultCopy").onclick = () => copyText(state.settled.text, $("settleMsg"));
 exposeTestHooks({ role: "B", outgoing: () => (state.settled ? state.settled.text : null), receive: text => { $("redeemInput").value = text; alertText = ""; redeem(); return $("redeemMsg").textContent; } });
-Team.bind($("teamBtn"), render);
+Team.bind($("teamBtn"), render, "B");
 </script>
 </body>
 </html>
