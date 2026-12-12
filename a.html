@@ -42,7 +42,7 @@ const fresh = () => ({ order: quizOrder(), pos: 0, cur: null, n: 0 });
 let state = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || fresh(); } catch (e) { return fresh(); } })();
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
 
-const message = () => `第 ${Team.get()} 組 A 送分（累計 ${state.n} 題）→ ${Codec.encodeScore(state.n)}`;
+const message = () => `${Team.get()} 隊 A 送分（累計 ${state.n} 題）→ ${Codec.encodeScore(state.n)}`;
 
 function render() {
   $("nCount").textContent = state.n;

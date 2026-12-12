@@ -362,7 +362,7 @@ function redeem() {
   } else {
     if (state.used.includes(r.code)) return setMsg($("redeemMsg"), "這個代碼已經輸入過了", "bad");
     if (r.kind !== "defense") return setMsg($("redeemMsg"), "這個版本不使用這種代碼", "bad");
-    if (r.team !== team) return setMsg($("redeemMsg"), `這是第 ${r.team} 組的工具碼`, "bad");
+    if (r.team !== Team.code(team)) return setMsg($("redeemMsg"), `這是 ${Team.name(r.team)} 隊的工具碼，不是你們隊的`, "bad");
     if (!GAME.TOOLS[r.item]) return setMsg($("redeemMsg"), "不認得這個工具", "bad");
     setMsg($("redeemMsg"), useTool(r.item), "ok");
     state.used.push(r.code);

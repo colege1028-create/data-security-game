@@ -27,7 +27,7 @@
 <body>
 <div class="bar">
   <h1>電腦測試台</h1>
-  <label>組別 <select id="team"></select></label>
+  <label>隊伍 <input id="team" type="text" maxlength="4" style="width:60px;padding:4px 6px;font-size:14px"></label>
   <label>縮放 <select id="zoom"><option value="1">100%</option><option value="0.85">85%</option><option value="0.7">70%</option></select></label>
   <span class="sep"></span>
   <span id="transfers"></span>
@@ -84,10 +84,13 @@ function reload(id) { frames[id].src = frames[id].src; }
 function reloadAll() { DEVICES.forEach(d => reload(d.id)); }
 
 function build() {
-  $("team").innerHTML = Array.from({ length: GAME.TEAM_COUNT }, (_, i) => `<option value="${i + 1}">第 ${i + 1} 組</option>`).join("");
-  $("team").value = Team.get() || 1;
-  if (!Team.get()) localStorage.setItem(Team.KEY, $("team").value);  // 讓各頁不用再跳選組畫面
-  $("team").onchange = () => { localStorage.setItem(Team.KEY, $("team").value); log(`切換到第 ${$("team").value} 組`); reloadAll(); };
+  if (!Team.get()) Team.set("A1");  // 讓各頁不用再跳出輸入框
+  $("team").value = Team.get();
+  $("team").onchange = () => {
+    const t = Team.normalize($("team").value);
+    if (!Team.valid(t)) { log(`隊伍格式不對：${$("team").value}（要是英文字母加 1–${Team.MAX_NUM}）`, true); $("team").value = Team.get(); return; }
+    Team.set(t); $("team").value = t; log(`切換到 ${t} 隊`); reloadAll();
+  };
 
   TRANSFERS.forEach(t => {
     const b = document.createElement("button");

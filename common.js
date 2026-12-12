@@ -1,7 +1,6 @@
 // A、B、C 共用：遊戲參數、組別選擇、複製、答題元件。
 
 const GAME = {
-  TEAM_COUNT: 9,
   B_START: 100,        // B 開場就有的互動次數
   B_PER_CORRECT: 20,   // A 答對一題，B 得到的互動次數
   C_CORRECT_PER_POINT: 2,   // C 每答對幾題得到 1 行動點
@@ -65,27 +64,38 @@ async function copyText(text, el) {
   }
 }
 
-// 組別：存在這支手機上，A、B、C 頁共用
+// 隊伍：英文字母＋數字 1–3（例如 A1、B2），方便跨組組隊。存在這支手機上，A、B、C 頁共用。
 const Team = {
   KEY: "dsg-team",
-  get() { const t = +localStorage.getItem(this.KEY); return t >= 1 && t <= GAME.TEAM_COUNT ? t : 0; },
+  MAX_NUM: 3,
+  normalize: s => String(s || "").trim().toUpperCase().replace(/\s+/g, ""),
+  valid(s) { return new RegExp(`^[A-Z][1-${this.MAX_NUM}]$`).test(s); },
+  get() { const t = this.normalize(localStorage.getItem(this.KEY)); return this.valid(t) ? t : ""; },
+  set(t) { localStorage.setItem(this.KEY, this.normalize(t)); },
+  // 代碼裡用數字表示隊伍：A1 = 0、A2 = 1 … Z3 = 77
+  code(t) { return (t.charCodeAt(0) - 65) * this.MAX_NUM + (+t[1] - 1); },
+  name(n) { return String.fromCharCode(65 + Math.floor(n / this.MAX_NUM)) + (n % this.MAX_NUM + 1); },
   pick(onPick) {
     const box = document.createElement("div");
     box.className = "overlay";
-    box.innerHTML = `<div class="card"><h2>你是第幾組？</h2><div class="teams">${
-      Array.from({ length: GAME.TEAM_COUNT }, (_, i) => `<button data-t="${i + 1}">${i + 1}</button>`).join("")}</div></div>`;
-    box.onclick = e => {
-      const b = e.target.closest("button[data-t]");
-      if (!b) return;
-      localStorage.setItem(this.KEY, b.dataset.t);
-      box.remove();
-      onPick(+b.dataset.t);
+    box.innerHTML = `<div class="card"><h2>輸入隊伍</h2>
+      <p class="hint">英文字母加數字 1–${this.MAX_NUM}，例如 A1、B2。同隊的 A、B、C 要輸入一樣的。</p>
+      <input type="text" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="A1" value="${this.get()}">
+      <div class="row"><button>確定</button></div><div class="msg"></div></div>`;
+    const input = box.querySelector("input"), msg = box.querySelector(".msg");
+    const submit = () => {
+      const t = this.normalize(input.value);
+      if (!this.valid(t)) { setMsg(msg, `格式不對：要是英文字母加 1–${this.MAX_NUM}，例如 A1。請重新輸入`, "bad"); input.select(); return; }
+      this.set(t); box.remove(); onPick(t);
     };
+    box.querySelector("button").onclick = submit;
+    input.onkeydown = e => { if (e.key === "Enter") submit(); };
     document.body.appendChild(box);
+    input.focus();
   },
-  // 綁定頁首的組別按鈕；尚未選組時先跳出選單
+  // 綁定頁首的隊伍按鈕；還沒設定時先跳出輸入框
   bind(btn, onChange) {
-    const show = () => { btn.textContent = `第 ${this.get()} 組`; };
+    const show = () => { btn.textContent = `${this.get()} 隊`; };
     btn.onclick = () => this.pick(() => { show(); onChange(); });
     if (this.get()) { show(); onChange(); } else this.pick(() => { show(); onChange(); });
   },
