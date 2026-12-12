@@ -85,6 +85,7 @@ const Codec = (() => {
   }
   function decodeResult(p) {
     let pos = 1, n = p[0];
+    if (!n || n > 32) return { error: "不是結算碼" };
     const r = {};
     for (let i = 0; i < n; i++) {
       const v = readVarint(p, pos);
@@ -94,13 +95,15 @@ const Codec = (() => {
     }
     RESULT_FIELDS.forEach(k => { if (r[k] === undefined) r[k] = 0; });
     r.names = [];
-    const count = p[pos++] || 0;
+    const count = p[pos++];
+    if (count === undefined || count > 3) return { error: "不是結算碼" };
     for (let i = 0; i < count; i++) {
       const len = readVarint(p, pos);
-      if (!len) break;
+      if (!len || len.pos + len.value > p.length) return { error: "不是結算碼" };
       r.names.push(new TextDecoder().decode(new Uint8Array(p.slice(len.pos, len.pos + len.value))));
       pos = len.pos + len.value;
     }
+    if (pos !== p.length) return { error: "不是結算碼" };  // 長度要剛好吻合，避免把一般字串誤認成結算碼
     return { kind: "result", ...r };
   }
 

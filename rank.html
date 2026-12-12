@@ -25,8 +25,8 @@
 <main>
   <section class="card">
     <h2>貼上結算訊息</h2>
-    <p class="hint">直接貼上整段 LINE 群組聊天紀錄即可。只會抓「隊伍代號＋結算＋→＋結算碼」格式的訊息，其他聊天內容、收回的訊息都會略過。同一隊貼了好幾次時，保留最晚結算的那一筆。</p>
-    <label class="hint"><input type="checkbox" id="useCutoff" checked> 只計算「<span id="cutoffMark"></span>」之前的訊息（主持人在群組貼出截止線即可）</label>
+    <p class="hint">直接貼上整段 LINE 群組聊天紀錄即可，只抓有效的結算碼，其他內容都略過。同一隊貼了好幾次時，保留最晚結算的那一筆。</p>
+    <label class="hint"><input type="checkbox" id="useCutoff" checked> 只計算「<span id="cutoffMark"></span>」之前的結算碼（主持人在群組貼出截止線即可）</label>
     <textarea id="input" placeholder="A1 結算（破解 57 題，用時 20:34）→ …"></textarea>
     <div class="row">
       <button id="addBtn">加入排名</button>
@@ -49,40 +49,30 @@ let results = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) 
 const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(results));
 const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-const CUTOFF_MARK = "截止線";   // 主持人在群組貼出含這三個字的訊息，之後的結算一律不算
-// 結算訊息的格式：隊伍代號（字母＋1–3）… 結算 … → 結算碼
-const RESULT_LINE = /(^|[^A-Za-z0-9])([A-Za-z][1-3])\s*結算[^\n]*?(?:→|->)\s*([A-Za-z0-9_-]{16,})/g;
-const CHAT_HEAD = /^(\d{1,2}:\d{2})\s+(\S+)/;   // LINE 匯出／複製的行首：「20:09 名字-系級」
+const CUTOFF_MARK = "截止線";   // 主持人在群組貼出含這三個字的訊息，之後的結算碼一律不算
+const CODE = /[A-Za-z0-9_-]{16,}/g;            // 結算碼至少 16 個字元
+const CHAT_HEAD = /^(\d{1,2}:\d{2})\s+(\S+)/;   // LINE 行首「20:09 名字-系級」，用來標示提交者
 
-// 解析整段聊天紀錄：回傳 { found, rejected, afterCutoff }
+// 從整段文字抓出有效的結算碼，其他內容一律略過
 function parseChat(text, useCutoff) {
-  let body = text, afterCutoff = 0;
   const cut = text.indexOf(CUTOFF_MARK);
-  if (useCutoff && cut >= 0) {
-    body = text.slice(0, cut);
-    afterCutoff = [...text.slice(cut).matchAll(RESULT_LINE)].length;
-  }
-  const found = [], rejected = [];
+  const body = useCutoff && cut >= 0 ? text.slice(0, cut) : text;
+  const found = [];
   let time = "", sender = "";
   for (const line of body.split(/\r?\n/)) {
     const h = line.match(CHAT_HEAD);
     if (h) { time = h[1]; sender = h[2]; }
-    for (const m of line.matchAll(RESULT_LINE)) {
-      const team = m[2].toUpperCase(), r = Codec.parse(m[3]);
-      if (r.error || r.kind !== "result") { rejected.push(`${team}：結算碼無法解讀`); continue; }
-      if (Team.name(r.team) !== team) { rejected.push(`${team}：結算碼屬於 ${Team.name(r.team)}，和訊息寫的隊伍不符`); continue; }
-      found.push({ ...r, name: team, time, sender });
+    for (const [code] of line.matchAll(CODE)) {
+      const r = Codec.parse(code);
+      if (!r.error && r.kind === "result") found.push({ ...r, name: Team.name(r.team), time, sender });
     }
   }
-  return { found, rejected, afterCutoff };
+  return found;
 }
 
 function add() {
-  const { found, rejected, afterCutoff } = parseChat($("input").value, $("useCutoff").checked);
-  const notes = [];
-  if (rejected.length) notes.push(`略過 ${rejected.length} 則：${rejected.join("；")}`);
-  if (afterCutoff) notes.push(`截止線之後有 ${afterCutoff} 則結算，不計入`);
-  if (!found.length) return setMsg($("msg"), ["沒有找到有效的結算訊息", ...notes].join("。"), "bad");
+  const found = parseChat($("input").value, $("useCutoff").checked);
+  if (!found.length) return setMsg($("msg"), "沒有找到有效的結算碼", "bad");
   let added = 0, updated = 0;
   found.forEach(r => {
     const old = results[r.name];
@@ -93,7 +83,7 @@ function add() {
   });
   save(); render();
   $("input").value = "";
-  setMsg($("msg"), [`找到 ${found.length} 則結算：新增 ${added} 隊、更新 ${updated} 隊`, ...notes].join("。"), rejected.length ? "bad" : "ok");
+  setMsg($("msg"), `找到 ${found.length} 個結算碼：新增 ${added} 隊、更新 ${updated} 隊`, "ok");
 }
 
 function render() {
