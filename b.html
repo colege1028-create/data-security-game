@@ -737,7 +737,7 @@ const tut = mountTutorial("B", [
     done: () => !activeTraps().length, focus: ["redeemCard", "alert"] },
   { urgent: true, title: "次數不夠", text: "次數不夠走下一步了。請分析師再傳最新的送分代碼，貼到這裡。",
     done: () => state.maxN < 1 || state.puzzles[state.current].solved || isLocked(state.current) || state.energy >= stepCost(), focus: ["redeemCard"] },
-], "卡住時可以用「一鍵解決」直接過。第 41 題起每題都有陷阱。比賽結束時按「結算」，把結算碼傳給主持人。");
+], "卡住時可以用「一鍵解決」直接過。第 40 題起陷阱變密。比賽結束時按「結算」，把結算碼傳給主持人。");
 Team.bind($("teamBtn"), render, "B");
 </script>
 </body>

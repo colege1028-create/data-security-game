@@ -37,8 +37,8 @@ const GAME = {
   },
   UNIVERSAL_TOOL: 5,
   // 陷阱位置（題號從 1 起算）與種類；寫死在遊戲裡，各組相同
-  // 前期：零星的固定位置；後期（LATE_FROM 題起）：每題一個，種類依 LATE_CYCLE 固定循環
-  LATE_FROM: 41,
+  // 前期：零星的固定位置；後期依 LATE 分段變密，種類依 LATE_CYCLE 固定循環（跨段接續）
+  LATE: [{ from: 40, to: 60, every: 2 }, { from: 61, to: 100, every: 1 }],   // 40–60 每兩題一個，61 起每題一個
   LATE_CYCLE: [1, 2, 4, 3],   // DoS → 竄改 → 病毒 → Ransomware
   TRAPS: [
     { at: 2, type: 1 }, { at: 3, type: 2 }, { at: 4, type: 4 }, { at: 5, type: 3 },   // 開場：四種各一個（新手教學）
@@ -46,8 +46,9 @@ const GAME = {
     { at: 33, type: 3 }, { at: 38, type: 1 },
   ],
 };
-// 後期陷阱：LATE_FROM 到第 100 題，每題一個
-for (let at = GAME.LATE_FROM, n = 0; at <= 100; at++, n++) GAME.TRAPS.push({ at, type: GAME.LATE_CYCLE[n % GAME.LATE_CYCLE.length] });
+// 後期陷阱：依 LATE 分段產生
+{ let n = 0;
+  for (const seg of GAME.LATE) for (let at = seg.from; at <= seg.to; at += seg.every) GAME.TRAPS.push({ at, type: GAME.LATE_CYCLE[n++ % GAME.LATE_CYCLE.length] }); }
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
