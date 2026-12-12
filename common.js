@@ -11,7 +11,7 @@ const roleTitle = k => `${k}・${ROLES[k].title}`;
 const GAME = {
   B_START: 100,        // B 開場就有的互動次數
   B_PER_CORRECT: 20,   // A 答對一題，B 得到的互動次數
-  C_CORRECT_PER_POINT: 2,   // C 每答對幾題得到 1 行動點
+  C_CORRECT_PER_POINT: 1,   // C 每答對幾題得到 1 行動點
   COST_STEP: 1, COST_WRONG: 3, ONE_CLICK_MULT: 5, COST_UNDO: 3,
   LOG_STEP: 5,         // Log 分析每切一次篩選的代價（其他題型每步 COST_STEP）
   RANSOM_SECONDS: 60,
@@ -28,11 +28,11 @@ const GAME = {
   },
   // 解危工具：C 買，B 輸入。編號 1–4 對應同編號的陷阱種類；UNIVERSAL_TOOL 對任何陷阱都有效。當下有對應陷阱就立刻解除，沒有就預先拆除下一個同種陷阱。B 也可以付 TRAP_FIX_PAY 次直接解除
   TOOLS: {
-    1: { name: "防火牆", cost: 1, desc: "解除 DoS" },
-    2: { name: "備份還原", cost: 2, desc: "解除竄改，並把目前這題還原到最近一次被打亂前" },
-    3: { name: "解密工具", cost: 2, desc: "解除 Ransomware" },
-    4: { name: "防毒軟體", cost: 2, desc: "清除病毒" },
-    5: { name: "萬能防禦", cost: 6, desc: "解除所有正在作用的陷阱；沒有的話預先拆除下一個陷阱（任何種類）" },
+    1: { name: "防火牆", cost: 3, desc: "解除 DoS" },
+    2: { name: "備份還原", cost: 3, desc: "解除竄改，並把目前這題還原到最近一次被打亂前" },
+    3: { name: "解密工具", cost: 3, desc: "解除 Ransomware" },
+    4: { name: "防毒軟體", cost: 3, desc: "清除病毒" },
+    5: { name: "萬能防禦", cost: 7, desc: "解除所有正在作用的陷阱；沒有的話預先拆除下一個陷阱（任何種類）" },
   },
   UNIVERSAL_TOOL: 5,
   // 陷阱位置（題號從 1 起算）與種類；寫死在遊戲裡
