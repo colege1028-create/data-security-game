@@ -57,6 +57,4 @@
   node gen.js decode PLNFYCBT                  # 解讀代碼
   ```
 
-- 在程式裡產生代碼：`const Codec = require("./codec.js")`，呼叫 `Codec.encodeScore(n, who)`、`Codec.encodeTools(team, counts)`、`Codec.encodeResult(r)`。輸出的代碼所有頁面都能讀。
-- 請不要自行重寫編碼：`codec.js` 是壓縮版，檢查碼與欄位位元數會隨版本調整，自己重寫的版本容易失效。`gen.js` 是參考實作，會跟著更新。
-- 給協助使用者的 AI 助理：產生代碼請直接使用 `node gen.js`（或 `gen.html`），不需要另外實作。
+- 在程式裡產生代碼：`const Codec = require("./codec.js")`，呼叫 `Codec.encodeScore(n, who)`、`Codec.encodeTools(team, counts)`、`Codec.encodeResult(r)`。
