@@ -25,12 +25,6 @@
     <div id="copyMsg" class="msg"></div>
   </section>
 
-  <section class="card">
-    <details>
-      <summary>開發測試</summary>
-      <div class="row"><button id="resetBtn" class="ghost">清除 A 的所有資料</button></div>
-    </details>
-  </section>
 </main>
 
 <script src="./codec.js"></script>
@@ -54,7 +48,6 @@ function render() {
 }
 
 $("copyBtn").onclick = () => { const m = message(); $("sendText").textContent = m; copyText(m, $("copyMsg")); tut.flag("sent", state.n); };
-$("resetBtn").onclick = () => { if (confirm("清除 A 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
 // 新手教學：答題 → 送分 → 確認破譯師收到 → 再答兩題 → 再送一次 → 確認收到（體驗累計）
 const tut = mountTutorial("A", [
   { text: "選出正確答案。", done: () => state.n >= 1, focus: ["quiz"] },

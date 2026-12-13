@@ -115,13 +115,6 @@
     <ul id="log" class="log"></ul>
   </section>
 
-  <section class="card">
-    <details>
-      <summary>開發測試</summary>
-      <div class="row"><button id="addBtn" class="ghost">+50 互動次數</button></div>
-      <div class="row"><button id="resetBtn" class="ghost">清除 B 的所有資料</button></div>
-    </details>
-  </section>
 </main>
 
 <script src="./codec.js"></script>
@@ -705,13 +698,6 @@ $("undoBtn").onclick = undo;
 $("alert").onclick = e => { const b = e.target.closest("button[data-fix]"); if (b) payFix(+b.dataset.fix); };
 $("nextBtn").onclick = () => { alertText = ""; select(state.current + 1); };
 $("redeemBtn").onclick = () => { alertText = ""; redeem(); };
-$("addBtn").onclick = () => { state.energy += 50; save(); render(); };
-$("resetBtn").onclick = () => {
-  if (confirm("確定清除 B 的所有資料？")) {
-    state = freshState(); alertText = ""; save();
-    render(); setMsg($("redeemMsg"), "已清除", "ok");
-  }
-};
 setInterval(() => { tickTimer(); if (state.lock) render(); }, 1000);
 $("roleTitle").textContent = document.title = roleTitle("B");
 $("settleBtn").onclick = settle;

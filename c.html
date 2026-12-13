@@ -54,15 +54,6 @@
     <ul id="log" class="log"></ul>
   </section>
 
-  <section class="card">
-    <details>
-      <summary>開發測試</summary>
-      <div class="row">
-        <button id="addBtn" class="ghost">+5 行動點</button>
-        <button id="resetBtn" class="ghost">清除 C 的所有資料</button>
-      </div>
-    </details>
-  </section>
 </main>
 
 <script src="./codec.js"></script>
@@ -165,8 +156,6 @@ $("intelList").onclick = e => {
 };
 $("intelBtn").onclick = buyIntel;
 $("toolCopy").onclick = () => { copyText(state.lastTool, $("copyMsg")); tut.flag("sent", state.lastTool); render(); };
-$("addBtn").onclick = () => { state.bonus += 5; save(); render(); };
-$("resetBtn").onclick = () => { if (confirm("清除 C 的所有資料？")) { state = fresh(); save(); quiz.refresh(); render(); } };
 // 新手教學：答前三題拿點數 → 第一輪「查 1、買 1、送 1」→ 第二輪「查 3、買 3、送 1」，每次送出後等破譯師確認收到（展示一次送出多個工具）
 const OPENING = GAME.TRAPS.map((_, k) => k).filter(k => GAME.TRAPS[k].at <= 5);   // 開場陷阱（第 2–5 題）
 const openingLeft = () => { const cov = covered(); return OPENING.filter(k => !cov.has(k)).length; };
