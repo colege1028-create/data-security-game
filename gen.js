@@ -8,13 +8,13 @@
 //
 //   node gen.js tools <工程師代號> <防火牆> <備份還原> <解密工具> <防毒軟體> <萬能防禦>
 //       例：node gen.js tools G3 4 4 4 4 2  → 12 個字母的工具碼
-//       五個數字都是「累計」購買數（各 0–63）；破譯師只套用比之前多出來的部分，
+//       五個數字都是「累計」購買數（各 0–61）；破譯師只套用比之前多出來的部分，
 //       每多一個就解除一個作用中的同種陷阱，沒有的話預先拆除下一個同種陷阱
 //
 //   node gen.js result key=value ...
 //       例：node gen.js result team=G2 solved=60 lastSolveSec=3000 totalSec=3300 energy=900 aCorrect=200 toolsUsed=30 trapsHit=20 fixesPaid=0 aCode=G1 cCode=G3 toolDefenses=30
-//       → 28 個字母的結算碼。欄位範圍：team A1–Z3；solved 0–100；lastSolveSec、totalSec 0–8191；energy 0–32767；
-//         aCorrect 0–1023；toolsUsed 0–511；trapsHit、fixesPaid、toolDefenses 0–127；aCode、cCode A1–Z3（可省略）
+//       → 28 個字母的結算碼。欄位範圍：team A1–Z3；solved 0–100；lastSolveSec、totalSec 0–1800；energy 0–32767；
+//         aCorrect 0–600；toolsUsed 0–511；trapsHit、fixesPaid 0–127；toolDefenses 0–61；aCode、cCode A1–Z3（可省略）
 //         排名：綜合分 = solved + energy / 100；最佳分析師看 aCorrect；最佳工程師看 toolDefenses
 //
 //   node gen.js decode <代碼或含代碼的文字>
