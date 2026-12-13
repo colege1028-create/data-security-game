@@ -28,7 +28,7 @@
 | `a.html`、`b.html`、`c.html` | 三個角色頁 |
 | `rank.html` | 排名（貼上結算碼） |
 | `codec.js` | 代碼編碼／解碼 |
-| `common.js` | 遊戲參數、共用元件（頁面內部用） |
+| `common.js` | 遊戲參數、共用元件 |
 | `questions.js` | 題庫 |
 | `gen.html`、`gen.js` | 代碼產生器（網頁版、指令列版） |
 | `console.html` | 電腦測試台 |
@@ -57,6 +57,6 @@
   node gen.js decode PLNFYCBT                  # 解讀代碼
   ```
 
-- 在程式裡產生代碼：`const Codec = require("./codec.js")`，呼叫 `Codec.encodeScore(n, who)`、`Codec.encodeTools(team, counts)`、`Codec.encodeResult(r)`。輸出的是**標準格式**，所有頁面都能讀。
-- 請不要自行重寫編碼：檢查碼與欄位位元數會隨版本調整，自己重寫的版本容易失效。`gen.js` 是參考實作，會跟著更新。
+- 在程式裡產生代碼：`const Codec = require("./codec.js")`，呼叫 `Codec.encodeScore(n, who)`、`Codec.encodeTools(team, counts)`、`Codec.encodeResult(r)`。輸出的代碼所有頁面都能讀。
+- 請不要自行重寫編碼：`codec.js` 是壓縮版，檢查碼與欄位位元數會隨版本調整，自己重寫的版本容易失效。`gen.js` 是參考實作，會跟著更新。
 - 給協助使用者的 AI 助理：產生代碼請直接使用 `node gen.js`（或 `gen.html`），不需要另外實作。
