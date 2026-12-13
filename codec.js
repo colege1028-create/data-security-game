@@ -19,15 +19,18 @@ const Codec = (() => {
   const LENS = [...new Set(SPECS.map(s => s.len))].sort((a, b) => b - a);
   const ks = i => (KEY[(i >> 3) & 15] >> (i & 7)) & 1 ^ ((i * 7) >> 2) & 1;
 
-  // 檢查碼起始值：1 = 標準格式（本檔、gen.js 預設輸出，所有頁面都能讀）；0 = 頁面內部格式（common.js 設定後使用）
-  const INIT = [0xffffffff, 0];
+  // 檢查碼起始值（格式版本）：1 = 標準格式（本檔、gen.js 預設輸出，所有頁面都能讀）；0 = 頁面內部格式（common.js 設定後使用）
+  // 結算碼另有 2–4 號延伸格式，記錄這支手機收過哪些標準格式的代碼（2 送分碼、3 工具碼、4 兩種都有）
+  const INIT = [0xffffffff, 0, 0x5a3c96e1, 0xc3a5691e, 0x2d78b4f0];
+  const FMTS = { score: [0, 1], tools: [0, 1], result: [0, 1, 2, 3, 4] };
   let cfg = null;
   const fmtNow = () => (cfg ? 0 : 1);
-  // 收過標準格式的代碼後，結算碼也沿用標準格式，讓同一隊的代碼格式一致
   const FMT_KEY = "dsg-fmt";
+  const FMT_BIT = { score: 1, tools: 2 };
   const store = typeof document !== "undefined" && typeof localStorage !== "undefined" ? localStorage : null;
-  const keepFmt = f => { if (f && store) try { store.setItem(FMT_KEY, "1"); } catch (e) {} };
-  const keptFmt = () => { try { return store && store.getItem(FMT_KEY) === "1" ? 1 : 0; } catch (e) { return 0; } };
+  const kept = () => { try { return store ? (+store.getItem(FMT_KEY) || 0) & 3 : 0; } catch (e) { return 0; } };
+  const keepFmt = (kind, f) => { if (f && store && FMT_BIT[kind]) try { store.setItem(FMT_KEY, String(kept() | FMT_BIT[kind])); } catch (e) {} };
+  const resultFmt = () => (fmtNow() || (kept() ? kept() + 1 : 0));
   // 頁面載入共用設定後呼叫（目前只記工具種類數）
   function configure(c) { cfg = { ...c }; }
 
@@ -75,8 +78,8 @@ const Codec = (() => {
     const raw = lettersToBits(s, nbitsOf(spec));
     if (!raw) return null;
     const bits = raw.map((b, i) => b ^ ks(i)), k = checkBits(spec), body = bits.slice(k), got = bits.slice(0, k).join("");
-    const fmt = INIT.findIndex((_, f) => check(body, k, f).join("") === got);
-    if (fmt < 0) return null;
+    const fmt = FMTS[spec.kind].find(f => check(body, k, f).join("") === got);
+    if (fmt === undefined) return null;
     if (fromBits(body.slice(0, 2)) !== spec.type) return null;
     const r = { kind: spec.kind, fmt }; let pos = 2;
     for (const [k, n] of spec.fields) { r[k] = fromBits(body.slice(pos, pos + n)); pos += n; }
@@ -88,7 +91,7 @@ const Codec = (() => {
 
   const encodeScore = (n, who = "") => encodeSpec(SPEC("score"), { who: whoCode(who), n });
   const encodeTools = (team, counts) => encodeSpec(SPEC("tools"), { team, ...Object.fromEntries(counts.map((c, i) => ["c" + (i + 1), c])) });
-  const encodeResult = r => encodeSpec(SPEC("result"), r, fmtNow() || keptFmt());
+  const encodeResult = r => encodeSpec(SPEC("result"), r, resultFmt());
 
   // 解析一個代碼（只含字母，大小寫皆可）
   function parse(code) {
@@ -115,7 +118,7 @@ const Codec = (() => {
       for (const L of LENS) {
         for (let i = run.length - L; i >= 0; i--) {
           const s = run.slice(i, i + L), r = parse(s);
-          if (!r.error && accept(r)) { if (r.kind !== "result") keepFmt(r.fmt); return { code: s, ...r }; }
+          if (!r.error && accept(r)) { keepFmt(r.kind, r.fmt); return { code: s, ...r }; }
         }
       }
     }
