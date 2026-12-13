@@ -12,7 +12,7 @@
 //       每多一個就解除一個作用中的同種陷阱，沒有的話預先拆除下一個同種陷阱
 //
 //   node gen.js result key=value ...
-//       例：node gen.js result team=G2 solved=60 lastSolveSec=3000 totalSec=3300 energy=900 aCorrect=200 toolsUsed=30 trapsHit=20 fixesPaid=0 aCode=G1 cCode=G3 toolDefenses=30
+//       例：node gen.js result team=G2 solved=60 lastSolveSec=1700 totalSec=1790 energy=900 aCorrect=150 toolsUsed=30 trapsHit=20 fixesPaid=0 aCode=G1 cCode=G3 toolDefenses=30
 //       → 28 個字母的結算碼。欄位範圍：team A1–Z3；solved 0–100；lastSolveSec、totalSec 0–1800；energy 0–32767；
 //         aCorrect 0–600；toolsUsed 0–511；trapsHit、fixesPaid 0–127；toolDefenses 0–61；aCode、cCode A1–Z3（可省略）
 //         排名：綜合分 = solved + energy / 100；最佳分析師看 aCorrect；最佳工程師看 toolDefenses
