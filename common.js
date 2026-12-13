@@ -37,18 +37,23 @@ const GAME = {
   },
   UNIVERSAL_TOOL: 5,
   // 陷阱位置（題號從 1 起算）與種類；寫死在遊戲裡，各組相同
-  // 前期：零星的固定位置；後期依 LATE 分段變密，種類依 LATE_CYCLE 固定循環（跨段接續）
+  // 前期：零星的固定位置；後期依 LATE 分段變密，種類固定亂數（各組相同），不會連續兩個同種
   LATE: [{ from: 40, to: 60, every: 2 }, { from: 61, to: 100, every: 1 }],   // 40–60 每兩題一個，61 起每題一個
-  LATE_CYCLE: [1, 2, 4, 3],   // DoS → 竄改 → 病毒 → Ransomware
+  LATE_SEED: 20261213,
   TRAPS: [
     { at: 2, type: 1 }, { at: 3, type: 2 }, { at: 4, type: 4 }, { at: 5, type: 3 },   // 開場：四種各一個（新手教學）
     { at: 16, type: 1 }, { at: 20, type: 3 }, { at: 24, type: 2 }, { at: 28, type: 4 },
     { at: 33, type: 3 }, { at: 38, type: 1 },
   ],
 };
-// 後期陷阱：依 LATE 分段產生
-{ let n = 0;
-  for (const seg of GAME.LATE) for (let at = seg.from; at <= seg.to; at += seg.every) GAME.TRAPS.push({ at, type: GAME.LATE_CYCLE[n++ % GAME.LATE_CYCLE.length] }); }
+// 後期陷阱：依 LATE 分段產生；種類用固定種子抽，和前一個陷阱不同種
+{ let seed = GAME.LATE_SEED, prev = GAME.TRAPS[GAME.TRAPS.length - 1].type;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (const seg of GAME.LATE) for (let at = seg.from; at <= seg.to; at += seg.every) {
+    const pool = [1, 2, 3, 4].filter(t => t !== prev);
+    prev = pool[Math.floor(rnd() * pool.length)];
+    GAME.TRAPS.push({ at, type: prev });
+  } }
 
 // 代碼設定：工具種類數要和工具碼的欄位一致
 if (typeof Codec !== "undefined") Codec.configure({ tools: Object.keys(GAME.TOOLS).length });
