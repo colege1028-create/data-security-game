@@ -59,10 +59,10 @@ $("resetBtn").onclick = () => { if (confirm("清除 A 的所有資料？")) { st
 const tut = mountTutorial("A", [
   { text: "選出正確答案。", done: () => state.n >= 1, focus: ["quiz"] },
   { text: "按「複製送分代碼」，貼到隊伍群組給破譯師。", done: () => (tut.flag("sent") || 0) >= 1, focus: ["sendCard"] },
-  { text: "等破譯師貼上，確認他那邊顯示收到。", next: "我已經確認 B 已輸入且有效", focus: ["sendCard"] },
+  { text: "等破譯師貼上，確認他那邊顯示收到。", next: "我已經確認破譯師已輸入且有效", focus: ["sendCard"] },
   { text: "按「下一題」，再答對 2 題。", done: () => state.n >= 3, focus: ["quiz"] },
   { text: "再按「複製送分代碼」貼到群組。", done: () => (tut.flag("sent") || 0) >= 3, focus: ["sendCard"] },
-  { text: "等破譯師貼上，確認他那邊顯示收到。", next: "我已經確認 B 已輸入且有效", focus: ["sendCard"] },
+  { text: "等破譯師貼上，確認他那邊顯示收到。", next: "我已經確認破譯師已輸入且有效", focus: ["sendCard"] },
 ], "繼續答題，隨時傳最新代碼。題目 30 秒後自動公開，照樣給分。");
 const quiz = mountQuiz($("quiz"), () => state, { onCorrect: () => { state.n++; }, onChange: () => { save(); render(); }, paused: tut.active });
 exposeTestHooks({ role: "A", outgoing: () => (state.n ? message() : null) });
