@@ -339,7 +339,7 @@ function mountTutorial(role, steps, finalText) {
           if (focus.length) document.body.classList.add("tut-lock");
           const n = steps.indexOf(cur);
           bar.innerHTML = `<div class="tut-head"><b>${urgent ? `新手教學・${urgent.title || "注意"}` : `新手教學 ${k + 1}/${main.length}`}</b><span data-tut="skip">跳過教學</span></div>
-            <p>${val(cur.text)}</p>${cur.next ? `<div class="row"><button data-tut="next${n}">下一步</button></div>` : ""}`;
+            <p>${val(cur.text)}</p>${cur.next ? `<div class="row"><button data-tut="next${n}">${typeof cur.next === "string" ? cur.next : "下一步"}</button></div>` : ""}`;
           return;
         }
       }
