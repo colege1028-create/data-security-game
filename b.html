@@ -99,7 +99,7 @@
     <div id="puzzleMsg" class="msg"></div>
   </section>
 
-  <section class="card">
+  <section id="settleCard" class="card">
     <h2>結算</h2>
     <p class="hint">比賽結束才按。</p>
     <div id="members" class="hint"></div>
@@ -591,6 +591,7 @@ function resultData() {
 }
 function settle() {
   if (state.settled) return;
+  if ((tut.current() || {}).settleInfo) return setMsg($("settleMsg"), "現在先別按，比賽結束再按。", "bad");
   if (!confirm("結算後就不能再破題、收碼。確定要結算嗎？")) return;
   state.settled = { at: Date.now() };
   const r = resultData();
@@ -717,11 +718,13 @@ const tut = mountTutorial("B", [
   { text: () => `按 key、rotation 讓價格變小（還差 ${steps(0)} 步），看出整句就輸入。`, done: () => p0().solved, focus: ["puzzleCard"] },
   { text: "按「下一題」，用篩選找出攻擊者 IP。", done: () => state.puzzles[1].solved, focus: ["puzzleCard"] },
   { text: "繼續往下解，直到第 2–5 題的陷阱都處理掉。", done: openingHandled, focus: ["puzzleCard"] },
+  { text: "比賽時間到，按「結算並產生代碼」。結算後不能再解題、收碼。", next: true, focus: ["settleCard"], settleInfo: true },
+  { text: "再按「複製結算代碼」，貼到主持人發公告的群組。", next: "知道了", focus: ["settleCard"], settleInfo: true },
   { urgent: true, title: "處理陷阱", text: () => `跟工程師要「${activeTraps().map(t => GAME.TOOLS[GAME.TRAP_TYPES[t].tool].name).join("」「")}」，貼上他的代碼。`,
     done: () => !activeTraps().length, focus: ["redeemCard", "alert"] },
   { urgent: true, title: "次數不夠", text: "次數不夠：貼上分析師最新的送分代碼。",
     done: () => state.maxN < 1 || state.puzzles[state.current].solved || isLocked(state.current) || state.energy >= stepCost(), focus: ["redeemCard"] },
-], "卡住就用「一鍵解決」。比賽結束按「結算」。");
+], "卡住就用「一鍵解決」。時間到記得結算、貼代碼。");
 Team.bind($("teamBtn"), render, "B");
 </script>
 </body>

@@ -299,7 +299,7 @@ function mountTutorial(role, steps, finalText) {
   const val = v => (typeof v === "function" ? v() : v);
   const main = steps.filter(s => !s.urgent);
   steps.forEach((s, n) => { if (s.next) s.done = () => !!api.flag("next" + n); });
-  let lastKey = "";
+  let lastKey = "", curStep = null;
   const bar = document.createElement("div");
   bar.className = "tut";
   document.body.appendChild(bar);
@@ -314,16 +314,19 @@ function mountTutorial(role, steps, finalText) {
   };
   const api = {
     active: () => !st.end,
+    current: () => (st.end ? null : curStep),   // 目前顯示的步驟
     flag(k, v) { if (v === undefined) return (st.f || {})[k]; st.f = { ...(st.f || {}), [k]: v }; save(); api.update(); },
     update() {
       document.querySelectorAll(".tut-focus").forEach(e => e.classList.remove("tut-focus"));
       document.body.classList.remove("tut-lock");
+      curStep = null;
       if (st.end === "skip" || st.end === "closed") { bar.style.display = "none"; document.body.classList.remove("has-tut"); return; }
       bar.style.display = ""; document.body.classList.add("has-tut");
       if (!st.end) {
         const urgent = steps.find(s => s.urgent && !s.done());
         const k = main.findIndex(s => !s.done());
         const cur = urgent || main[k];
+        curStep = cur || null;
         if (!cur) { st.end = "done"; save(); if (api.onEnd) setTimeout(api.onEnd); }
         else {
           const focus = val(cur.focus) || [];
