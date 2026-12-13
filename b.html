@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>B・密碼破譯師</title>
 <link rel="stylesheet" href="./style.css">
 <style>
@@ -46,8 +46,9 @@
     background: #fff7ed; color: var(--warn); font-weight: 600; }
   .corner-left.danger { background: #fee2e2; color: var(--bad); }
 </style>
+<link rel="stylesheet" href="./play.css">
 </head>
-<body>
+<body data-role="B">
 <header>
   <h1 id="roleTitle">B・密碼破譯師</h1>
   <button id="teamBtn" class="team">隊伍</button>
@@ -61,16 +62,16 @@
 <main>
 
   <section id="redeemCard" class="card">
-    <h2>收碼：貼上隊友的代碼</h2>
-    <textarea id="redeemInput" placeholder="整段訊息貼上即可"></textarea>
+    <h2>接收隊友支援</h2>
+    <textarea id="redeemInput" placeholder="貼上代碼或整段訊息"></textarea>
     <div class="row"><button id="redeemBtn">輸入</button></div>
-    <div id="redeemMsg" class="msg"></div>
+    <div id="redeemMsg" class="msg" role="status"></div>
   </section>
 
   <section id="progressCard" class="card">
     <h2 id="progressLabel">進度</h2>
     <div class="progress"><div id="progressFill" class="fill"></div><div id="progressMarks"></div></div>
-    <p class="hint">紅線＝陷阱，綠線＝已拆除</p>
+    <p class="hint">藍線：目前位置　紅線：陷阱　綠短線：已拆除</p>
   </section>
 
   <!-- 陷阱提示：放在進度條和題目之間 -->
@@ -96,7 +97,7 @@
       <div class="row"><button id="oneClickBtn" class="ghost">一鍵解決</button></div>
     </div>
     <div class="row"><button id="nextBtn">下一題 →</button></div>
-    <div id="puzzleMsg" class="msg"></div>
+    <div id="puzzleMsg" class="msg" role="status"></div>
   </section>
 
   <section id="settleCard" class="card">
@@ -107,7 +108,7 @@
     <div class="row"><button id="settleBtn">結算並產生代碼</button></div>
     <div id="resultOut" class="codebox" style="display:none"></div>
     <div class="row"><button id="resultCopy" class="ghost" style="display:none">複製結算代碼</button></div>
-    <div id="settleMsg" class="msg"></div>
+    <div id="settleMsg" class="msg" role="status"></div>
   </section>
 
   <section class="card">
@@ -229,7 +230,7 @@ const TYPES = {
       return rows.map(l => `<div class="${l.res === "FAIL" ? "fail" : ""}">${hhmm(l.time)}  ${l.ip.padEnd(15)} ${l.user.padEnd(5)} ${l.res}</div>`).join("") +
         `<div class="count">${rows.length} 筆</div>`;
     },
-    knobs: (P, st) => TYPES.log.FILTERS.map((F, j) => ({ label: (st.f[j] ? "✓ " : "") + F.label, run: () => { st.f[j] = !st.f[j]; } })),
+    knobs: (P, st) => TYPES.log.FILTERS.map((F, j) => ({ label: F.label, pressed: st.f[j], run: () => { st.f[j] = !st.f[j]; } })),
     // 最少還要切幾個篩選，畫面才會只剩攻擊者
     steps: (P, st) => {
       let best = Infinity;
@@ -369,7 +370,7 @@ function knob(n) {
   if (!free) pushUndo(i);   // 免費操作不記，避免花次數退回免費的一步
   k.run();
   setMsg($("puzzleMsg"), "");
-  if (steps(i) === 0) { markSolved(i, "試出解答"); setMsg($("puzzleMsg"), "試出解答了！", "ok"); }
+  if (steps(i) === 0) { markSolved(i, "試出解答"); setMsg($("puzzleMsg"), "密文解開了！", "ok"); }
   else if (!free) tamperTick(i);
   save(); render();
 }
@@ -392,7 +393,7 @@ function submit() {
   if (!tight && state.energy < wrongCost()) return setMsg($("puzzleMsg"), `至少要 ${wrongCost()} 次才能作答`, "bad");
   if (TY(i).check(PUZZLES[i], text)) {
     markSolved(i, "作答");
-    setMsg($("puzzleMsg"), "答對了！", "ok");
+    setMsg($("puzzleMsg"), "答案正確，破解成功！", "ok");
     $("answerInput").value = "";
   } else if (tight) {
     setMsg($("puzzleMsg"), "答錯了（教學中這次不扣）。", "bad");
@@ -541,7 +542,7 @@ function redeem() {
     // 綁定分析師：收到第一位分析師的送分後就鎖定，其他人的送分一律拒收
     const boundA = (state.members || {}).A;
     if (boundA && r.who !== boundA) return setMsg($("redeemMsg"), `這不是 ${boundA} 的代碼，不能收`, "bad");
-    if (r.n <= state.maxN) return setMsg($("redeemMsg"), "已經收過了", "bad");
+    if (r.n <= state.maxN) return setMsg($("redeemMsg"), "這組已收過，請隊友傳最新代碼", "bad");
     const gain = (r.n - state.maxN) * GAME.B_PER_CORRECT;
     state.energy += gain; state.maxN = r.n;
     state.members = { ...(state.members || {}), A: r.who };  // 第一次收到時綁定（送分碼一定帶分析師代號）
@@ -559,7 +560,7 @@ function redeem() {
       for (let n = got[id] || 0; n < c; n++) texts.push(useTool(id));
       got[id] = Math.max(got[id] || 0, c);
     });
-    if (!texts.length) return setMsg($("redeemMsg"), "已經收過了", "bad");
+    if (!texts.length) return setMsg($("redeemMsg"), "這組已收過，請隊友傳最新代碼", "bad");
     state.members = { ...(state.members || {}), C: Team.name(r.team) };  // 第一次收到時綁定（工具碼帶工程師代號）
     setMsg($("redeemMsg"), texts.join("；"), "ok");
   } else {
@@ -618,7 +619,7 @@ function render() {
   tickTimer(); renderSettle();
   if (state.lock && Date.now() >= state.lock.until) { addLog(`第 ${state.lock.idx + 1} 題鎖定時間到`); state.lock = null; save(); }
   const i = state.current, p = state.puzzles[i], locked = isLocked(i);
-  $("energy").textContent = state.energy;
+  showStat("energy", state.energy);
   $("solvedCount").textContent = `${solvedCount()}/${PUZZLES.length}`;
 
   const alerts = [];
@@ -650,10 +651,13 @@ function render() {
   const T = TY(i), P = PUZZLES[i];
   $("puzzleTitle").textContent = `第 ${i + 1} 題・${T.name}` + (p.solved ? "（已破解）" : locked ? "（被勒索）" : "");
   $("puzzleIntro").textContent = p.solved ? "" : T.intro;
+  const justSolved = p.solved && !$("cipher").classList.contains("solved");
   $("cipher").className = "cipher" + (!p.solved && P.type === "log" ? " logs" : "");
   $("cipher").innerHTML = p.solved ? (P.text ? dots(T.answer(P)) : esc(T.answer(P))) : T.view(P, p.st);
   $("cipher").classList.toggle("solved", p.solved);
   $("cipher").classList.toggle("locked", locked);
+  if (justSolved && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    $("cipher").animate([{ transform:"scale(.96)" }, { transform:"scale(1.015)" }, { transform:"none" }], 320);
 
   $("lockArea").style.display = locked ? "" : "none";
   if (locked) {
@@ -672,7 +676,8 @@ function render() {
   $("knobs").classList.toggle("two", ks.length > 3);
   $("knobs").innerHTML = ks.map((k, n) => {
     const free = k.cost === 0;
-    return `<button class="ghost" data-k="${n}" ${k.disabled || (!free && state.energy < stepCost()) ? "disabled" : ""}>${k.label}${!free && stepCost() > 1 ? `（${stepCost()}）` : ""}</button>`;
+    const pressed = k.pressed === undefined ? "" : ` aria-pressed="${k.pressed}"`;
+    return `<button class="ghost" data-k="${n}"${pressed} ${k.disabled || (!free && state.energy < stepCost()) ? "disabled" : ""}>${k.label}${!free && stepCost() > 1 ? `（${stepCost()}）` : ""}</button>`;
   }).join("");
   $("answerInput").placeholder = T.placeholder;
   $("submitBtn").disabled = state.energy < wrongCost();

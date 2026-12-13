@@ -2,43 +2,113 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>資料安全期末遊戲</title>
 <link rel="stylesheet" href="./style.css">
 <style>
-  .step { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  .codein { font-size: 28px; text-align: center; letter-spacing: 0.2em; text-transform: uppercase; }
-  .roles { display: grid; gap: 10px; }
-  .roles button { text-align: left; padding: 14px; background: #eef2ff; color: var(--ink); }
-  .roles button b { display: block; font-size: 18px; color: var(--main); margin-bottom: 2px; }
-  .roles button span { font-size: 13px; color: var(--muted); font-weight: 400; }
-  .me { font-size: 22px; text-align: center; margin: 6px 0 12px; }
+  body {
+    --ink:#18122f; --muted:#514974; --blue:#64cbff; --gold:#ffda42; --mint:#58efba;
+    min-height:100vh;
+    background:linear-gradient(#bd95ff12 1px,transparent 1px) center/28px 28px,
+      linear-gradient(90deg,#bd95ff12 1px,transparent 1px) center/28px 28px,
+      radial-gradient(ellipse at top,#6032a1,#27154e 60%,#160e33);
+  }
+  main { max-width:440px; padding:clamp(16px,5vh,56px) 18px 32px; }
+  .logo { display:block; margin:auto; width:210px; height:68px; }
+  h1 { text-align:center; font-size:clamp(24px,7.5vw,32px); margin:6px 0 24px; font-weight:1000;
+    color:#fffbe9; letter-spacing:.04em; text-shadow:0 3px #ae3786,0 6px var(--ink); }
+  h1 span { color:var(--gold); }
+  .card { background:#fffbed; padding:clamp(14px,4.6vw,22px); border:3px solid var(--ink);
+    border-radius:16px; box-shadow:0 6px #b99bf6,0 9px var(--ink); }
+  .step { display:flex; align-items:center; gap:14px; margin-bottom:15px;
+    font:900 14px monospace; color:#5c359e; }
+  .step::after { content:""; flex:1; height:9px; border:2px solid var(--ink); border-radius:3px;
+    background:linear-gradient(90deg,transparent 32%,var(--ink) 32% 34%,transparent 34% 66%,var(--ink) 66% 68%,transparent 68%),
+      linear-gradient(90deg,#ff76ad var(--progress,33%),#e7def7 0); }
+  #step2 { --progress:67%; }
+  #step3 { --progress:100%; }
+  .card h2 { outline:none; color:var(--ink); font-size:21px; font-weight:900; margin-bottom:6px; }
+  p { color:var(--muted); margin:0 0 16px; font-size:15px; line-height:1.55; }
+  #codeInput { font:900 34px monospace; text-align:center; letter-spacing:.16em; color:var(--mint);
+    text-transform:uppercase; padding:13px; background:#231d41; border:3px solid var(--ink); }
+  #codeInput::placeholder { color:#a79fc9; }
+  button:focus-visible, input:focus-visible { outline:3px solid #8952ea; outline-offset:2px; }
+  .msg:empty { display:none; }
+  .msg.bad { color:#ae1243; font-weight:bold; }
+  .row { margin:16px 0 5px; }
+  button { min-height:48px; border:2px solid var(--ink); background:var(--gold); color:var(--ink);
+    font-weight:900; box-shadow:0 4px var(--ink), inset 0 3px #ffffff70; }
+  button.ghost { background:#e5dafa; color:var(--ink); }
+  button:active { transform:translateY(3px); box-shadow:0 1px var(--ink); }
+  .roles { display:grid; gap:13px; margin-top:14px; }
+  [data-role=A] { --accent:var(--blue); }
+  [data-role=B] { --accent:var(--gold); }
+  [data-role=C] { --accent:var(--mint); }
+  .roles button { display:grid; grid-template-columns:40px 1fr auto; gap:2px 10px; align-items:center;
+    text-align:left; padding:10px; background:var(--accent); }
+  .roles button::before { content:attr(data-role); grid-row:1/3; text-align:center;
+    font:900 24px/40px monospace; border-radius:7px; background:var(--ink); color:var(--accent); }
+  .roles button::after { content:""; grid-area:1/3/3/4; border:7px solid transparent;
+    border-left:10px solid var(--ink); border-right:0; }
+  .roles button span { font-size:14px; font-weight:500; }
+  .me { font-weight:900; font-size:21px; padding:18px 0; text-align:center; background:var(--accent);
+    border:2px dashed var(--ink); border-radius:10px; margin:16px 0; }
+  @media (prefers-reduced-motion:no-preference) {
+    .bot { animation:float 1.6s ease-in-out infinite alternate; }
+    .card { animation:arrive .2s ease-out; }
+    .msg.bad { animation:shake .25s; }
+    @keyframes float { to { transform:translateY(-1px); } }
+    @keyframes arrive { from { transform:translateY(8px); opacity:.5; } }
+    @keyframes shake { 25%,75% { transform:translateX(-4px); } 50% { transform:translateX(4px); } }
+  }
+  @media (max-height:650px) { main { padding-top:14px; padding-bottom:12px; } .logo { height:48px; } h1 { margin-bottom:16px; } }
+  @media (max-height:520px) { .logo { display:none; } h1 { margin:0 0 14px; } }
 </style>
 </head>
 <body>
-<header><h1>資料安全期末遊戲</h1></header>
 <main>
+  <svg class="logo" viewBox="0 0 54 18" aria-hidden="true" shape-rendering="crispEdges">
+    <defs>
+      <path id="star" d="M2 0h1v2h2v1H3v2H2V3H0V2h2z"/>
+      <path id="gem" d="M0 1h1V0h2v1h1v2H3v1H1V3H0z"/>
+    </defs>
+    <g fill="#ffda42"><use href="#star" x="9" y="3"/><use href="#star" x="42" y="10"/></g>
+    <g fill="#ff81b8"><use href="#gem" x="2" y="11"/><use href="#gem" x="49" y="2"/></g>
+    <path fill="#69ffe1" d="M14 13h2v2h-2zM38 5h2v2h-2z"/>
+    <g class="bot">
+      <path fill="#18122f" d="M25 2h4v4h5v2h2v2h2v5h-3v2H19v-2h-3v-5h2V8h2V6h5z"/>
+      <path fill="#ff76ad" d="M26 2h2v2h-2zM17 11h2v3h-2zM35 11h2v3h-2z"/>
+      <path fill="#fffbed" d="M21 7h12v1h1v7h-1v1H21v-1h-1V8h1z"/>
+      <path fill="#9585eb" d="M21 15h12v1H21zM26 4h2v2h-2z"/>
+      <path fill="#211c46" d="M22 9h10v5H22z"/>
+      <path fill="#58efba" d="M24 10h2v3h-2zM28 10h2v3h-2z"/>
+    </g>
+  </svg>
+  <h1>資料安全<span>期末遊戲</span></h1>
   <!-- 第一步：輸入代號 -->
   <section id="step1" class="card">
-    <div class="step">第 1 步／共 2 步</div>
-    <h2>輸入代號（例如 A1）</h2>
-    <input id="codeInput" class="codein" type="text" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="A1">
-    <div class="row"><button id="nextBtn">下一步</button></div>
-    <div id="codeMsg" class="msg"></div>
+    <div class="step">01 / 03　個人報到</div>
+    <h2><label for="codeInput">輸入你的代號</label></h2>
+    <p id="format">組別字母＋座號（1–3），例如 A1。</p>
+    <input id="codeInput" aria-describedby="format codeMsg" enterkeyhint="next" type="text" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="A1">
+    <div id="codeMsg" class="msg" role="alert"></div>
+    <div class="row"><button id="nextBtn">下一步：選角色 →</button></div>
   </section>
 
   <!-- 第二步：選角色 -->
   <section id="step2" class="card" style="display:none">
-    <div class="step">第 2 步／共 2 步</div>
-    <h2><b id="codeShow"></b>，選擇你在這一隊的角色</h2>
+    <div class="step">02 / 03　選擇角色</div>
+    <h2><b id="codeShow"></b>，你負責哪個任務？</h2>
     <div id="roles" class="roles"></div>
     <div class="row"><button id="backBtn" class="ghost">← 改代號</button></div>
   </section>
 
   <!-- 確認：選定後就固定，避免點錯 -->
   <section id="step3" class="card" style="display:none">
-    <h2>確認身分</h2>
+    <div class="step">03 / 03　確認身分</div>
+    <h2>代號和角色都對嗎？</h2>
     <div id="meShow" class="me"></div>
+    <p id="job"></p>
     <div class="row"><button id="okBtn">確定，進入遊戲</button></div>
     <div class="row"><button id="redoBtn" class="ghost">重選角色</button></div>
   </section>
@@ -47,15 +117,24 @@
 <script src="./common.js"></script>
 <script>
 // 已經選過就直接進入自己的角色頁（要重選請到角色頁最底下）
-const saved = Player.get();
+const preview = window !== window.top && location.search === "?preview=1";
+const saved = preview ? null : Player.get();
 if (saved) location.replace(Player.page(saved.role));
 
 let code = "", role = "";
-const show = id => ["step1", "step2", "step3"].forEach(s => { $(s).style.display = s === id ? "" : "none"; });
+function show(id) {
+  ["step1", "step2", "step3"].forEach(s => { $(s).style.display = s === id ? "" : "none"; });
+  if (id === "step1") $("codeInput").select();
+  else {
+    const heading = $(id).querySelector("h2");
+    heading.tabIndex = -1;
+    heading.focus();
+  }
+}
 
 function next() {
   const t = Team.normalize($("codeInput").value);
-  if (!Team.valid(t)) { setMsg($("codeMsg"), "格式不對，例如 A1", "bad"); $("codeInput").select(); return; }
+  if (!Team.valid(t)) { setMsg($("codeMsg"), "請輸入一個英文字母和座號 1–3，例如 B2", "bad"); $("codeInput").select(); return; }
   code = t; $("codeShow").textContent = t; setMsg($("codeMsg"), ""); show("step2");
 }
 $("roles").innerHTML = Object.entries(ROLES).map(([k, r]) =>
@@ -64,7 +143,9 @@ $("roles").onclick = e => {
   const b = e.target.closest("button[data-role]");
   if (!b) return;
   role = b.dataset.role;
+  $("meShow").dataset.role = role;
   $("meShow").innerHTML = `<b>${esc(code)}</b>・${ROLES[role].title}`;
+  $("job").textContent = "你的任務：" + ROLES[role].job;
   show("step3");
 };
 $("nextBtn").onclick = next;

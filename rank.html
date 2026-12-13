@@ -140,6 +140,11 @@ function render() {
       <td class="rank">${rank}</td><td><b>${esc(r.person)}</b></td><td>${esc(r.label || r.key)}</td><td class="num"><b>${r.toolDefenses}</b></td></tr>`).join("") || empty(4));
 }
 
+exposeTestHooks({ role: "rank", receive(text) {
+  $("input").value = text;
+  add();
+  return $("msg").textContent;
+} });
 $("addBtn").onclick = add;
 $("clearBtn").onclick = () => { if (confirm("清空所有排名資料？")) { results = {}; save(); render(); setMsg($("msg"), "已清空", "ok"); } };
 $("cutoffMark").textContent = CUTOFF_MARK;

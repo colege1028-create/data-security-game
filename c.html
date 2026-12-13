@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>C・防禦工程師</title>
 <link rel="stylesheet" href="./style.css">
 <style>
@@ -14,8 +14,9 @@
   .chip b { margin-right: 3px; }
   .need { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; background: #dcfce7; color: var(--ok); }
 </style>
+<link rel="stylesheet" href="./play.css">
 </head>
-<body>
+<body data-role="C">
 <header>
   <h1 id="roleTitle">C・防禦工程師</h1>
   <button id="teamBtn" class="team">選組</button>
@@ -23,16 +24,16 @@
 </header>
 <main>
   <section class="card">
-    <h2>答題賺行動點（已答對 <span id="correctCount">0</span>）</h2>
+    <h2>答題賺行動點 <small>已答對 <span id="correctCount">0</span> 題</small></h2>
     <div id="quiz"></div>
   </section>
 
   <section class="card">
-    <h2>情報：陷阱的順序</h2>
+    <h2>陷阱雷達</h2>
     <!-- 查詢按鈕固定在最上面，清單變長也不會移動 -->
     <div class="row" style="margin-top:0"><button id="intelBtn" class="ghost">查下一個陷阱</button></div>
-    <div id="intelMsg" class="msg"></div>
-    <p id="intelHint" class="hint" style="display:none">點陷阱就買工具。</p>
+    <div id="intelMsg" class="msg" role="status"></div>
+    <p id="intelHint" class="hint" style="display:none">點一下陷阱，直接購買對應工具。</p>
     <div id="intelList" class="chips"></div>
   </section>
 
@@ -40,17 +41,17 @@
     <h2>傳最新代碼給破譯師</h2>
     <div id="toolOut" class="codebox"></div>
     <div class="row"><button id="toolCopy">複製工具代碼</button></div>
-    <div id="copyMsg" class="msg"></div>
+    <div id="copyMsg" class="msg" role="status"></div>
   </section>
 
   <section class="card">
-    <h2>解危工具</h2>
+    <h2>防禦工具商店</h2>
     <div id="toolList"></div>
-    <div id="toolMsg" class="msg"></div>
+    <div id="toolMsg" class="msg" role="status"></div>
   </section>
 
   <section class="card">
-    <h2>已產生的代碼</h2>
+    <h2>工具購買紀錄</h2>
     <ul id="log" class="log"></ul>
   </section>
 
@@ -117,12 +118,12 @@ function buyTool(id, fromIntel) {
   state.bought[id] = (state.bought[id] || 0) + 1;
   state.lastTool = toolMessage();  // 最新的同步訊息（也給測試台用）
   addLog(`買了「${tool.name}」：${state.lastTool}`);
-  setMsg(msgEl, `買了「${tool.name}」，記得複製代碼`, "ok");
+  setMsg(msgEl, `「${tool.name}」入手！把最新代碼傳給破譯師。`, "ok");
   save(); render();
 }
 
 function render() {
-  $("ap").textContent = ap();
+  showStat("ap", ap());
   $("correctCount").textContent = state.correct;
 
   // 已被庫存抵掉的陷阱從清單消失；編號維持陷阱的順序
@@ -133,8 +134,8 @@ function render() {
   $("intelList").innerHTML = chips.map(({ t, k }) => {
     const tt = GAME.TRAP_TYPES[t.type], tool = GAME.TOOLS[tt.tool];
     return `<button class="chip" data-k="${k}" ${ap() < tool.cost || holdBuy ? "disabled" : ""} title="買「${tool.name}」"><b>${k + 1}</b>${tt.name}<small>${tool.cost} 點</small></button>`;
-  }).join("") || `<span class="hint">${state.intelN ? "都買好了" : ""}</span>`;
-  $("intelHint").style.display = state.intelN ? "" : "none";
+  }).join("") || `<span class="hint">${state.intelN ? "已查到的陷阱都有對應工具了" : ""}</span>`;
+  $("intelHint").style.display = chips.length ? "" : "none";
   const allKnown = nextIntel(cov) < 0;
   $("intelBtn").textContent = allKnown ? "陷阱都查到了" : `查下一個陷阱（${GAME.INTEL_COST} 點）`;
   // 教學中查到開場的陷阱就先停，避免連點把點數花光

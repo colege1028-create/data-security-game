@@ -3,39 +3,53 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>電腦測試台</title>
+<title>資料安全｜統一測試台</title>
 <link rel="stylesheet" href="./style.css">
 <style>
-  body { background: #e9ecf2; }
-  .bar { position: sticky; top: 0; z-index: 10; background: var(--ink); color: #fff; padding: 8px 12px;
-    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .bar h1 { font-size: 16px; margin: 0 8px 0 0; }
-  .bar label { font-size: 13px; display: flex; align-items: center; gap: 4px; }
-  .bar select { width: auto; padding: 4px 6px; font-size: 14px; }
-  .bar button { padding: 6px 12px; font-size: 14px; }
-  .bar .sep { width: 1px; align-self: stretch; background: #45506a; }
-  #log { margin: 8px 12px; padding: 8px 12px; background: #fff; border-radius: 8px; font-size: 13px;
-    max-height: 120px; overflow-y: auto; font-family: "SF Mono", Menlo, monospace; }
-  #log div.bad { color: var(--bad); }
-  .devices { display: flex; gap: 16px; padding: 8px 12px 24px; overflow-x: auto; align-items: flex-start; }
-  .device { flex: 0 0 auto; background: #fff; border-radius: 18px; padding: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
-  .device .top { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 6px; font-size: 14px; font-weight: 600; }
-  .device .top button { padding: 4px 10px; font-size: 12px; }
-  .device iframe { display: block; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  body { --ink:#253345; --main:#45637a; background:#364454;
+    background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);
+    background-size:24px 24px; color:white; }
+  .bar, nav, .tools, #codes, #transfers, .top, label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .bar { padding:14px 18px; background:#212d3c; justify-content:space-between; }
+  h1 { margin:0; font-size:19px; }
+  h1 b { color:#e4c796; font:900 15px monospace; letter-spacing:1px; }
+  button { border:2px solid #202d3a; font-size:14px; padding:7px 12px; box-shadow:0 3px #202d3a; border-radius:9px; }
+  button:active { transform:translateY(2px); box-shadow:none; }
+  nav button { background:#435568; }
+  nav [aria-pressed=true], #settle { background:#e4c796; color:var(--ink); }
+  .tools { padding:12px 18px; gap:12px; font-size:14px; }
+  [hidden] { display:none!important; }
+  #codes input, select { width:auto; padding:6px; font-size:14px; }
+  #codes input { width:43px; text-align:center; }
+  #transfers button { color:var(--ink); background:#b6cfe4; }
+  #transfers button:nth-child(2) { background:#afcfbd; }
+  #log { background:#293543; font:13px/1.6 monospace; color:#c1e3d2; max-height:64px; overflow:auto; padding:6px 18px; }
+  #log .bad { color:#f2babb; }
+  .devices { display:flex; gap:14px; overflow:auto; padding:14px; justify-content:safe center; }
+  .device { flex:none; background:var(--accent,#d1dbe1); border-radius:16px; color:var(--ink);
+    padding:8px; box-shadow:0 4px #202d3a; border:2px solid #202d3a; }
+  .top { padding:0 4px 8px; justify-content:space-between; font-weight:900; }
+  .top button { background:#ffffffbd; color:var(--ink); font-size:13px; padding:4px 9px; }
+  iframe { display:block; border:none; border-radius:9px; background:white; }
 </style>
 </head>
 <body>
 <div class="bar">
-  <h1>電腦測試台</h1>
-  <span id="codes"></span>
-  <label>縮放 <select id="zoom"><option value="1">100%</option><option value="0.85">85%</option><option value="0.7">70%</option></select></label>
-  <span class="sep"></span>
-  <span id="transfers"></span>
-  <span class="sep"></span>
-  <button id="reloadAll" class="ghost">全部重新整理</button>
-  <button id="clearAll" class="ghost">清除全部資料</button>
+  <h1><b>DSG /</b> 統一測試台</h1>
+  <nav aria-label="測試模式">
+    <button data-view="team">三人聯測</button><button data-view="entry">Arcade 入口</button>
+    <button data-view="lab">題型試玩</button><button data-view="rank">排行榜</button>
+  </nav>
 </div>
-<div id="log"></div>
+<div class="tools">
+  <span id="codes"></span>
+  <span id="transfers"></span>
+  <button id="settle">結算碼 → 排行榜</button>
+  <label>縮放 <select id="zoom"><option value="auto">自動</option><option value="1">100%</option><option value="0.85">85%</option><option value="0.7">70%</option></select></label>
+  <button id="reloadAll" class="ghost">重新載入</button>
+  <button id="clearAll" class="ghost">重設三人進度</button>
+</div>
+<div id="log" role="log"></div>
 <div id="devices" class="devices"></div>
 
 <script src="./common.js"></script>
@@ -47,13 +61,17 @@ const DEVICES = [
   { id: "c", label: roleTitle("C"), src: "c.html" },
 ];
 const TRANSFERS = [
-  { from: "a", to: "b", label: "分析師 → 破譯師：送分" },
-  { from: "c", to: "b", label: "工程師 → 破譯師：工具" },
+  { from: "a", to: "b", label: "A → B 送分" },
+  { from: "c", to: "b", label: "C → B 傳工具" },
 ];
-const STORAGE_PREFIX = "dsg-";       // 遊戲資料在 localStorage 的前綴
-const SCREEN = { width: 390, height: 780 };  // 模擬手機畫面大小
-
-// ===== 以下為測試台本體 =====
+const VIEWS = {
+  team: DEVICES,
+  entry: [{id:"entry", label:"玩家報到", src:"index.html?preview=1"}],
+  lab: [{id:"lab", label:"破譯師題型", src:"lab.html"}],
+  rank: [{id:"rank", label:"主持人排名", src:"rank.html"}]
+};
+let current = "team";
+const colors = {a:"#b6cfe4", b:"#e4c796", c:"#afcfbd"};
 const frames = {};
 
 function log(text, bad) {
@@ -61,6 +79,7 @@ function log(text, bad) {
   d.textContent = `${new Date().toLocaleTimeString("zh-TW", { hour12: false })} ${text}`;
   if (bad) d.className = "bad";
   $("log").prepend(d);
+  if ($("log").children.length > 60) $("log").lastChild.remove();
 }
 
 // 取得某台裝置的測試介面；同源才拿得到，file:// 開啟時會失敗
@@ -81,7 +100,7 @@ function transfer(t) {
 }
 
 function reload(id) { frames[id].src = frames[id].src; }
-function reloadAll() { DEVICES.forEach(d => reload(d.id)); }
+function reloadAll() { show(current); }
 
 function build() {
   // 三個角色各自的代號；預設 A1、A2、A3，讓各頁不用再跳出輸入框
@@ -104,29 +123,77 @@ function build() {
     $("transfers").append(" ");
   });
 
-  DEVICES.forEach(d => {
+  document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+    if (current !== b.dataset.view) show(b.dataset.view);
+  });
+  $("zoom").onchange = fit;
+  window.addEventListener("resize", fit);
+  $("reloadAll").onclick = reloadAll;
+  $("settle").onclick = () => {
+    const text = hooks("b")?.outgoing();
+    if (!text) return log("請先在破譯師畫面結算，再傳送結算碼。", true);
+    show("rank", text);
+  };
+  $("clearAll").onclick = () => {
+    if (!confirm("重設三個角色的遊戲與教學進度？保留代號和排名。")) return;
+    Object.keys(localStorage).filter(k => /^dsg-([abc]-v[0-9]+|tut-[ABC])$/.test(k)).forEach(k => localStorage.removeItem(k));
+    reloadAll();
+    log("三人進度已重設。");
+  };
+  show("team");
+}
+
+function fit() {
+  const width = current === "rank" ? Math.min(920, innerWidth-48) : Math.min(390, innerWidth-48);
+  const auto = current === "team" && innerWidth >= 920 ? Math.min(1,(innerWidth-8)/(3*(width+20)+56)) : 1;
+  const scale = $("zoom").value === "auto" ? auto : Number($("zoom").value);
+  $("devices").style.zoom = scale;
+  for (const f of Object.values(frames)) {
+    f.width = width;
+    f.height = Math.max(500, Math.floor((innerHeight - $("log").getBoundingClientRect().bottom)/scale)-86);
+  }
+}
+
+function show(view, result) {
+  current = view;
+  $("devices").replaceChildren();
+  Object.keys(frames).forEach(k => delete frames[k]);
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === view));
+  for (const id of ["codes","transfers","settle","clearAll"]) $(id).hidden = view !== "team";
+  if (view === "team") document.querySelectorAll("#codes input").forEach(el => {
+    const k = el.dataset.role;
+    if (!Team.get(k)) Team.set(k, "A" + ("ABC".indexOf(k)+1));
+    el.value = Team.get(k);
+  });
+  VIEWS[view].forEach(d => {
     const box = document.createElement("div");
     box.className = "device";
-    box.innerHTML = `<div class="top"><span>${d.label}</span><button class="ghost">重新整理</button></div>`;
+    if (colors[d.id]) box.style.setProperty("--accent", colors[d.id]);
+    box.innerHTML = `<div class="top"><span>${d.label}</span><button>${view === "entry" ? "回到報到" : "重整"}</button></div>`;
     const f = document.createElement("iframe");
-    f.src = d.src; f.width = SCREEN.width; f.height = SCREEN.height; f.title = d.label;
+    f.title = d.label;
+    f.onload = () => {
+      if (frames[d.id] !== f) return;
+      if (result && view === "rank") {
+        const rank = hooks("rank");
+        if (rank?.receive) log("排行榜：" + rank.receive(result));
+        else log("排行榜未就緒，請重新傳送。", true);
+        result = null;
+      }
+    };
+    f.src = d.src;
     box.appendChild(f);
     box.querySelector("button").onclick = () => reload(d.id);
     frames[d.id] = f;
     $("devices").appendChild(box);
   });
-
-  $("zoom").onchange = () => { $("devices").style.zoom = $("zoom").value; };
-  $("reloadAll").onclick = reloadAll;
-  $("clearAll").onclick = () => {
-    if (!confirm("清除 A、B、C 的所有資料？（保留代號）")) return;
-    Object.keys(localStorage).filter(k => k.startsWith(STORAGE_PREFIX) && !k.startsWith("dsg-code-")).forEach(k => localStorage.removeItem(k));
-    log("已清除全部資料");
-    reloadAll();
-  };
-  log("三個畫面的代號可以在上方分別修改。");
+  log({team:"三人聯測｜答題或購買工具後，用上方按鈕傳給 B。",entry:"入口測試｜確認身分後會更新對應角色的代號。",lab:"題型試玩｜選擇題型開始練習。",rank:"排行榜｜可直接貼上結算碼或 LINE 紀錄。"}[view]);
+  $("devices").scrollLeft = 0;
+  fit();
 }
 build();
+new ResizeObserver(fit).observe($("log"));
+if (location.protocol === "file:") log("跨角色傳送需要 HTTP，請從本機伺服器開啟。", true);
 </script>
 </body>
 </html>

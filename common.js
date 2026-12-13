@@ -60,7 +60,11 @@ if (typeof Codec !== "undefined") Codec.configure({ tools: Object.keys(GAME.TOOL
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-function setMsg(el, text, kind) { el.textContent = text; el.className = "msg" + (kind ? " " + kind : ""); }
+function setMsg(el, text, kind) {
+  const cls = "msg" + (kind ? " " + kind : "");
+  if (el.textContent !== text) el.textContent = text;
+  if (el.className !== cls) el.className = cls;
+}
 
 function seeded(seed) {  // mulberry32
   return () => {
@@ -217,9 +221,27 @@ function quizOrder() {
   return Array.from({ length: QUIZ_ROUNDS }, () => round).flat();
 }
 
+// 僅顯示本次變動；不寫入遊戲存檔。
+function showStat(id, value) {
+  const el = $(id), prev = el.dataset.last;
+  el.textContent = value;
+  el.dataset.last = value;
+  const diff = value - Number(prev);
+  if (prev === undefined || !diff) return;
+  const slot = el.parentElement;
+  slot.querySelector(".delta")?.remove();
+  const badge = document.createElement("span");
+  badge.className = diff > 0 ? "delta" : "delta cost";
+  badge.textContent = (diff > 0 ? "+" : "") + diff;
+  badge.setAttribute("aria-hidden", "true");
+  slot.append(badge);
+  setTimeout(() => badge.remove(), 850);
+}
+
 // getState() 回傳含 { order, pos, cur } 的狀態物件；onCorrect() 加分；onChange() 存檔並更新頁面
 // paused()：回傳 true 時不自動公開答案（新手教學中），計時從暫停結束才開始
 function mountQuiz(el, getState, { onCorrect, onChange, paused }) {
+  let streak = 0; // 只計本頁連續一次答對，不加分
   let built = null, statusEl = null, nextBtn = null;
   const S = () => getState();
   const ended = () => S().pos >= S().order.length;
@@ -236,7 +258,7 @@ function mountQuiz(el, getState, { onCorrect, onChange, paused }) {
     el.innerHTML = `<div class="module"><span class="level ${q.d}">${QUIZ_LEVELS[q.d] || ""}</span>${esc(q.m)}　第 ${st.pos + 1} 題${round > 1 ? `（第 ${round} 輪）` : ""}</div>
       <p class="q">${esc(q.q)}</p>
       <div class="opts">${opts.map(o => `<button class="ghost opt" data-i="${o.i}">${esc(o.t)}</button>`).join("")}</div>
-      <div class="msg"></div>
+      <div class="msg" role="status"></div>
       <div class="row"><button>下一題 →</button></div>`;
     el.querySelectorAll(".opt").forEach(b => { b.onclick = () => choose(+b.dataset.i); });
     statusEl = el.querySelector(".msg");
@@ -247,8 +269,8 @@ function mountQuiz(el, getState, { onCorrect, onChange, paused }) {
   function choose(i) {
     const c = cur(), now = Date.now();
     if (c.done || now < c.lockUntil || c.wrong.includes(i)) return;
-    if (i === 0) { c.done = "correct"; onCorrect(); }
-    else { c.wrong.push(i); c.lockUntil = now + QUIZ_RULES.WRONG_PAUSE * 1000; }
+    if (i === 0) { if (!c.wrong.length) streak++; c.done = "correct"; onCorrect(); }
+    else { streak = 0; c.wrong.push(i); c.lockUntil = now + QUIZ_RULES.WRONG_PAUSE * 1000; }
     onChange(); tick();
   }
   function next() { S().pos++; S().cur = null; onChange(); tick(); }
@@ -257,7 +279,7 @@ function mountQuiz(el, getState, { onCorrect, onChange, paused }) {
     if (ended()) return;
     const c = cur(), now = Date.now(), q = QUESTIONS[S().order[S().pos]];
     if (paused && paused()) c.start = now;
-    if (!c.done && now - c.start >= QUIZ_RULES.REVEAL_AFTER * 1000) { c.done = "revealed"; onCorrect(); onChange(); }
+    if (!c.done && now - c.start >= QUIZ_RULES.REVEAL_AFTER * 1000) { streak = 0; c.done = "revealed"; onCorrect(); onChange(); }
     const lockLeft = Math.ceil((c.lockUntil - now) / 1000);
     el.querySelectorAll(".opt").forEach(b => {
       const i = +b.dataset.i;
@@ -265,9 +287,9 @@ function mountQuiz(el, getState, { onCorrect, onChange, paused }) {
       b.classList.toggle("right", !!c.done && i === 0);
       b.classList.toggle("wrong", c.wrong.includes(i));
     });
-    if (c.done === "correct") setMsg(statusEl, `答對！${q.e}`, "ok");
+    if (c.done === "correct") setMsg(statusEl, `${streak > 1 ? `連對 ${streak} 題！` : "答對了！"}${q.e}`, "ok");
     else if (c.done === "revealed") setMsg(statusEl, `時間到：${q.o[0]}（照樣得分）。${q.e}`, "ok");
-    else if (lockLeft > 0) setMsg(statusEl, `答錯，暫停 ${lockLeft} 秒`, "bad");
+    else if (lockLeft > 0) setMsg(statusEl, `再想一下，${lockLeft} 秒後可以重選`, "bad");
     else setMsg(statusEl, "");  // 不顯示公開答案的倒數，避免分心
     nextBtn.style.display = c.done ? "" : "none";
   }

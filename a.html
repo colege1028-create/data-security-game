@@ -2,11 +2,12 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A・資安分析師</title>
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./play.css">
 </head>
-<body>
+<body data-role="A">
 <header>
   <h1 id="roleTitle">A・資安分析師</h1>
   <button id="teamBtn" class="team">選組</button>
@@ -19,10 +20,10 @@
 
   <section id="sendCard" class="card">
     <h2>送分給破譯師</h2>
-    <p class="hint">傳最新的代碼就好。</p>
-    <div id="sendText" class="codebox">還沒有答對的題目</div>
+    <p class="hint">代碼會累計答對題數，只要傳最新一組。</p>
+    <div id="sendText" class="codebox">答對第一題，就能送分</div>
     <div class="row"><button id="copyBtn">複製送分代碼</button></div>
-    <div id="copyMsg" class="msg"></div>
+    <div id="copyMsg" class="msg" role="status"></div>
   </section>
 
 </main>
@@ -41,8 +42,9 @@ const message = () => Codec.encodeScore(state.n, Team.get("A"));
 $("roleTitle").textContent = document.title = roleTitle("A");
 
 function render() {
-  $("nCount").textContent = state.n;
-  $("sendText").textContent = state.n ? message() : "還沒有答對的題目";
+  showStat("nCount", state.n);
+  $("sendText").classList.toggle("empty", !state.n);
+  $("sendText").textContent = state.n ? message() : "答對第一題，就能送分";
   $("copyBtn").disabled = !state.n;
   tut.update();
 }
