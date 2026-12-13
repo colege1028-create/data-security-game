@@ -119,7 +119,7 @@ function decode() {
   const r = Codec.extract($("decIn").value);
   const o = $("decOut"); o.style.display = "";
   if (!r) { o.textContent = Codec.explain($("decIn").value) || "找不到有效的代碼"; return; }
-  const out = { ...r }; delete out.rev; delete out.names;
+  const out = { ...r };
   if (out.kind === "tools") out.team = codeName(out.team);
   if (out.kind === "result") { out.team = codeName(out.team); out.aCode = out.aCode ? codeName(out.aCode - 1) : ""; out.cCode = out.cCode ? codeName(out.cCode - 1) : ""; }
   o.textContent = JSON.stringify(out, null, 2);

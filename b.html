@@ -290,7 +290,7 @@ const PUZZLES = TEXTS.map((_, i) => {
 const TY = i => TYPES[PUZZLES[i].type];
 
 // ===== 狀態 =====
-const STORE_KEY = "dsg-b-v12";
+const STORE_KEY = "dsg-b-v13";
 const freshState = () => ({
   energy: GAME.B_START, maxN: 0, current: 0, log: [],
   puzzles: PUZZLES.map((P, i) => ({ st: TY(i).init(P), solved: false, u: [] })),
@@ -308,6 +308,7 @@ const freshState = () => ({
   fixesPaid: 0,      // 付次數解除陷阱的次數
   toolDefenses: 0,   // 靠工具抵禦陷阱的次數（最佳工程師用）
   members: { A: "", C: "" },  // 收到分析師送分、工程師工具時自動記下送出者
+  received: [],      // 收下的代碼（結算碼會記下它們的版本）
   settled: null,     // 結算：{ at, text }
 });
 let state = (() => {
@@ -571,6 +572,7 @@ function redeem() {
   } else {
     return setMsg($("redeemMsg"), "這個版本不使用這種代碼", "bad");
   }
+  (state.received = state.received || []).push(r.code);
   $("redeemInput").value = "";
   save(); render();
 }
@@ -599,7 +601,7 @@ function settle() {
   if (!confirm("結算後就不能再破題、收碼。確定要結算嗎？")) return;
   state.settled = { at: Date.now() };
   const r = resultData();
-  state.settled.text = Codec.encodeResult(r);   // 只輸出代碼本身
+  state.settled.text = Codec.encodeResult(r, state.received || []);   // 只輸出代碼本身
   addLog("已結算");
   save(); render();
 }

@@ -48,7 +48,7 @@ if (cmd === "score") {
 } else if (cmd === "decode") {
   const r = Codec.extract(args.join(" "));
   if (!r) die(Codec.explain(args.join(" ")) || "找不到有效的代碼");
-  const out = { ...r }; delete out.rev; delete out.names;
+  const out = { ...r };
   if (out.kind !== "score") out.team = codeName(out.team);
   if (out.kind === "result") { out.aCode = out.aCode ? codeName(out.aCode - 1) : ""; out.cCode = out.cCode ? codeName(out.cCode - 1) : ""; }
   console.log(JSON.stringify(out, null, 2));
